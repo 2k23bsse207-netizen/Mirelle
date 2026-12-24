@@ -1,0 +1,6 @@
+{
+  "name": "Mirelle",
+  "description": "An editorial face shape analysis and personal styling platform helping users understand facial proportions, hairstyles, eyewear, and grooming.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

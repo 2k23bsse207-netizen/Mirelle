@@ -1,0 +1,543 @@
+export type FaceShapeId =
+  | 'oval'
+  | 'round'
+  | 'square'
+  | 'heart'
+  | 'diamond'
+  | 'oblong';
+
+export interface FaceShapeProfile {
+  id: FaceShapeId;
+  name: string;
+  index: string;
+  shortLine: string;
+  description: string;
+  keyTraits: string[];
+  proportions: {
+    lengthToWidth: string;
+    foreheadVsJaw: string;
+    cheekboneLine: string;
+    jawContour: string;
+  };
+  stylingGoal: string;
+  bestHairHighlights: string[];
+  bestFrameShapes: string[];
+  bestBeardStyles: string[];
+}
+
+export type HairLength = 'All' | 'Short' | 'Medium' | 'Long';
+
+export type StyleDirection = 'all' | 'masculine' | 'feminine' | 'androgynous';
+
+export interface HairstyleRecommendation {
+  id: string;
+  name: string;
+  length: Exclude<HairLength, 'All'>;
+  styleDirections: Array<Exclude<StyleDirection, 'all'>>;
+  summary: string;
+  whyItWorks: string;
+  bestFor: FaceShapeId[];
+  cautionFor: string;
+  imageKey?: 'hairBob' | 'hairWaves' | 'hairFrenchBob' | 'hairCurls';
+}
+
+export type FrameShapeId =
+  | 'rectangular'
+  | 'square'
+  | 'round'
+  | 'oval'
+  | 'cat-eye'
+  | 'butterfly'
+  | 'browline'
+  | 'aviator'
+  | 'geometric'
+  | 'oversized'
+  | 'transparent'
+  | 'minimalist';
+
+export interface EyewearFitDetails {
+  frameWidth: string;
+  lensDimensions: string;
+  templeLength: string;
+  rimThickness: string;
+  visualWeight: 'Light' | 'Medium' | 'Bold';
+  bestProportions: string;
+  physicalFitNote: string;
+}
+
+export interface EyewearRecommendation {
+  id: string;
+  name: string;
+  shape: FrameShapeId;
+  styleDirections: Array<Exclude<StyleDirection, 'all'>>;
+  summary: string;
+  geometryNote: string;
+  bestFor: FaceShapeId[];
+  avoidFor: string;
+  bridgeFit: string;
+}
+
+export interface BeardRecommendation {
+  id: string;
+  name: string;
+  summary: string;
+  balanceEffect: string;
+  bestFor: FaceShapeId[];
+  trimGuidance: string;
+}
+
+export type AnalysisOverlayMode = 'original' | 'landmarks' | 'measurements';
+
+export interface NormalizedLandmarkPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type AnalysisErrorCode =
+  | 'no_face'
+  | 'multiple_faces'
+  | 'small_face'
+  | 'partial_crop'
+  | 'extreme_pose'
+  | 'incomplete_landmarks'
+  | 'unsupported_image'
+  | 'model_error';
+
+export interface LightingAssessment {
+  meanLuma: number;
+  leftRightDiff: number;
+  status: 'optimal' | 'dim' | 'bright' | 'uneven';
+  note: string;
+}
+
+export interface PoseAssessment {
+  rollDeg: number;
+  yawAsymmetry: number;
+  status: 'centered' | 'mild_tilt' | 'strong_turn';
+  note: string;
+}
+
+export interface SharpnessAssessment {
+  /** Discrete Laplacian variance inside the face region (higher = sharper). */
+  score: number;
+  status: 'sharp' | 'soft' | 'blurry';
+  note: string;
+}
+
+export interface UnreliableMeasurementNote {
+  id:
+    | 'height_width'
+    | 'forehead_width'
+    | 'cheekbone_width'
+    | 'jaw_width'
+    | 'chin_taper'
+    | 'jaw_angle'
+    | 'vertical_thirds';
+  label: string;
+  reason: string;
+}
+
+export interface MeasurementReliability {
+  overall: 'good' | 'limited' | 'low';
+  landmarksComplete: boolean;
+  cropStatus: 'clear' | 'tight' | 'partial';
+  croppedEdges: Array<'top' | 'bottom' | 'left' | 'right'>;
+  outOfFrameRatio: number;
+  isSmallFace: boolean;
+  sharpnessStatus: 'sharp' | 'soft' | 'blurry';
+  unreliableMeasurements: UnreliableMeasurementNote[];
+  summaryNote: string;
+}
+
+export interface FaceBoundingBox {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  width: number;
+  height: number;
+}
+
+export interface FacialMeasurementAnchors {
+  foreheadTop: NormalizedLandmarkPoint;
+  browCenter: NormalizedLandmarkPoint;
+  noseBase: NormalizedLandmarkPoint;
+  chin: NormalizedLandmarkPoint;
+  foreheadLeft: NormalizedLandmarkPoint;
+  foreheadRight: NormalizedLandmarkPoint;
+  cheekLeft: NormalizedLandmarkPoint;
+  cheekRight: NormalizedLandmarkPoint;
+  jawLeft: NormalizedLandmarkPoint;
+  jawRight: NormalizedLandmarkPoint;
+  chinLeft: NormalizedLandmarkPoint;
+  chinRight: NormalizedLandmarkPoint;
+}
+
+export interface FacialMeasurements {
+  /** Landmark 10 (upper forehead) to 152 (chin apex) ÷ bizygomatic cheek width. */
+  faceHeightToWidthRatio: number;
+  /** Forehead temple span ÷ bizygomatic cheek width. */
+  foreheadToCheekboneRatio: number;
+  /** Jaw corner span (gonion) ÷ bizygomatic cheek width. */
+  jawToCheekboneRatio: number;
+  /** Forehead temple span ÷ jaw corner span. */
+  foreheadToJawRatio: number;
+  /** Lower chin base span ÷ jaw corner span. */
+  chinTaperRatio: number;
+  /** Mean gonial angle (cheek → jaw corner → chin tip) in degrees. */
+  jawAngleDeg: number;
+  /** Percentage breakdown summing to ~100 from forehead top → brow → nose base → chin. */
+  verticalThirds: {
+    upper: number;
+    middle: number;
+    lower: number;
+  };
+  /** Lower face height (nose base → chin) ÷ upper face height (forehead top → brow). */
+  lowerToUpperRatio: number;
+  /** Normalized 0–100 bar lengths scaled relative to the widest horizontal plane / reference span. */
+  normalizedBars: {
+    forehead: number;
+    cheekbones: number;
+    jawline: number;
+    faceHeight: number;
+  };
+  landmarksCount: number;
+  anchors: FacialMeasurementAnchors;
+}
+
+export interface ShapeScoreBreakdown {
+  shapeId: FaceShapeId;
+  /** Relative geometric affinity score (0–100). Higher means closer to that prototype in landmark space. */
+  score: number;
+  /** Weighted distance in feature space (lower is closer). */
+  distance: number;
+  reasons: string[];
+}
+
+export interface FaceAnalysisResult {
+  analyzedAt: number;
+  engine: string;
+  delegate: 'GPU' | 'CPU';
+  imageWidth: number;
+  imageHeight: number;
+  faceBox: FaceBoundingBox;
+  landmarks: NormalizedLandmarkPoint[];
+  measurements: FacialMeasurements;
+  primaryShape: FaceShapeId;
+  secondaryShape: FaceShapeId | null;
+  confidenceLevel: 'high' | 'moderate' | 'borderline';
+  /** Derived transparently from feature-space fit and margin between top two shapes (never a beauty score). */
+  confidenceScore: number;
+  summary: string;
+  classificationReasons: string[];
+  limitations: string[];
+  shapeScores: ShapeScoreBreakdown[];
+  lighting: LightingAssessment;
+  pose: PoseAssessment;
+  sharpness?: SharpnessAssessment;
+  reliability?: MeasurementReliability;
+  warnings: string[];
+}
+
+export interface UploadedPhotoState {
+  previewUrl: string;
+  fileName: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  source: 'upload' | 'camera';
+  mimeType: string;
+  analysis?: FaceAnalysisResult | null;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Phase 2: Personalized Styling Preferences & Recommendation Engine Types   */
+/* -------------------------------------------------------------------------- */
+
+export type HairLengthPreference = 'any' | 'short' | 'medium' | 'long';
+export type HairTexturePreference = 'any' | 'straight' | 'wavy' | 'curly' | 'coily';
+export type MaintenancePreference = 'any' | 'low' | 'moderate' | 'high';
+export type DesiredAppearancePreference =
+  | 'balanced'
+  | 'elongate'
+  | 'soften'
+  | 'sharpen'
+  | 'widen';
+export type BeardPreference = 'open' | 'clean' | 'stubble' | 'short' | 'full';
+
+export interface StylingPreferences {
+  styleDirection: StyleDirection;
+  hairLength: HairLengthPreference;
+  hairTexture: HairTexturePreference;
+  maintenance: MaintenancePreference;
+  desiredAppearance: DesiredAppearancePreference;
+  beardPreference: BeardPreference;
+}
+
+export const DEFAULT_STYLING_PREFERENCES: StylingPreferences = {
+  styleDirection: 'all',
+  hairLength: 'any',
+  hairTexture: 'any',
+  maintenance: 'any',
+  desiredAppearance: 'balanced',
+  beardPreference: 'open',
+};
+
+export type VisualEffectTag =
+  | 'balanced'
+  | 'elongate'
+  | 'soften'
+  | 'sharpen'
+  | 'widen';
+
+export type RecommendationCategory = 'hairstyle' | 'eyewear' | 'beard';
+
+export interface HairstyleAttributes {
+  textures: Array<Exclude<HairTexturePreference, 'any'>>;
+  maintenance: Exclude<MaintenancePreference, 'any'>;
+  effects: VisualEffectTag[];
+  hasFringe: boolean;
+  crownLift: 'low' | 'moderate' | 'high';
+  sideVolume: 'slim' | 'balanced' | 'full';
+  jawVolume: 'none' | 'light' | 'strong';
+  fringeGuidance: string;
+  partingGuidance: string;
+  volumeGuidance: string;
+  silhouetteGuidance: string;
+  potentialDisadvantages: string[];
+  avoidForTraits: Array<
+    'long_face' | 'compact_face' | 'wide_jaw' | 'wide_forehead' | 'narrow_brow' | 'narrow_chin'
+  >;
+}
+
+export interface EyewearAttributes {
+  widthProfile: 'compact' | 'balanced' | 'slightly-wider';
+  lensDepth: 'shallow' | 'medium' | 'deep';
+  angularity: 'soft' | 'balanced' | 'angular';
+  upperWeight: 'light' | 'balanced' | 'heavy';
+  effects: VisualEffectTag[];
+  proportionGuidance: string;
+  widthBalanceGuidance: string;
+  fit: EyewearFitDetails;
+  potentialDisadvantages: string[];
+  avoidForTraits: Array<
+    'long_face' | 'compact_face' | 'wide_jaw' | 'wide_forehead' | 'narrow_brow' | 'narrow_chin'
+  >;
+}
+
+export interface BeardAttributes {
+  lengthCategory: Exclude<BeardPreference, 'open' | 'clean'>;
+  lengthMm: string;
+  maintenance: Exclude<MaintenancePreference, 'any'>;
+  effects: VisualEffectTag[];
+  jawEnhancement: string;
+  chinCoverage: string;
+  cheekCoverage: string;
+  chinProjection: 'minimal' | 'moderate' | 'strong';
+  sideFullness: 'slim' | 'balanced' | 'full';
+  potentialDisadvantages: string[];
+  avoidForTraits: Array<
+    'long_face' | 'compact_face' | 'wide_jaw' | 'wide_forehead' | 'narrow_brow' | 'narrow_chin'
+  >;
+}
+
+export interface RecommendationInfluence {
+  metric: string;
+  value: string;
+  impact: 'positive' | 'neutral' | 'caution';
+  note: string;
+}
+
+export type MatchTier =
+  | 'Strong fit'
+  | 'Good fit'
+  | 'Consider with care'
+  | 'Less suited';
+
+export interface ScoredRecommendation<
+  T,
+  C extends RecommendationCategory = RecommendationCategory,
+> {
+  category: C;
+  item: T;
+  /** Deterministic rule-based compatibility index (20–98). Not a validated probability. */
+  compatibilityScore: number;
+  rank: number;
+  matchTier: MatchTier;
+  whyItSuits: string;
+  influencedBy: RecommendationInfluence[];
+  expectedEffect: string;
+  potentialDisadvantages: string[];
+  preferenceFitNotes: string[];
+  /** Explicit extension point for a future LLM natural-language phrasing layer (geometry-only, never images). */
+  explanationMeta: {
+    source: 'deterministic_rules_v1';
+    ruleSignals: string[];
+  };
+}
+
+export interface HairstyleStrategy {
+  fringe: string;
+  parting: string;
+  volume: string;
+  silhouette: string;
+}
+
+export interface EyewearStrategy {
+  recommendedShapes: string[];
+  proportionRule: string;
+  widthBalance: string;
+  bridgeGuidance: string;
+}
+
+export interface BeardStrategy {
+  recommendedDirection: string;
+  lengthRange: string;
+  jawlineEnhancement: string;
+  chinAndCheekCoverage: string;
+  cleanShavenNote?: string;
+}
+
+export interface PersonalizedStylingPlan {
+  mode: 'personalized' | 'low_confidence' | 'reference';
+  generatedAt: number;
+  confidenceLabel: string;
+  confidenceNote: string;
+  goalSummary: string;
+  traitFlags: string[];
+  hairstyles: ScoredRecommendation<HairstyleRecommendation, 'hairstyle'>[];
+  hairstylesByLength: {
+    short: ScoredRecommendation<HairstyleRecommendation, 'hairstyle'>[];
+    medium: ScoredRecommendation<HairstyleRecommendation, 'hairstyle'>[];
+    long: ScoredRecommendation<HairstyleRecommendation, 'hairstyle'>[];
+  };
+  avoidHairstyles: ScoredRecommendation<HairstyleRecommendation, 'hairstyle'>[];
+  hairstyleStrategy: HairstyleStrategy;
+  eyewear: ScoredRecommendation<EyewearRecommendation, 'eyewear'>[];
+  avoidEyewear: ScoredRecommendation<EyewearRecommendation, 'eyewear'>[];
+  eyewearStrategy: EyewearStrategy;
+  beards: ScoredRecommendation<BeardRecommendation, 'beard'>[];
+  avoidBeards: ScoredRecommendation<BeardRecommendation, 'beard'>[];
+  beardStrategy: BeardStrategy;
+  /** Privacy-safe non-image numerical summary suitable for optional future LLM explanation APIs. */
+  futureLlmContext: {
+    hasRealAnalysis: boolean;
+    ratios: {
+      faceHeightToWidth: number;
+      foreheadToCheekbone: number;
+      jawToCheekbone: number;
+      foreheadToJaw: number;
+      jawAngleDeg: number;
+      thirds: { upper: number; middle: number; lower: number };
+    } | null;
+    primaryShape: FaceShapeId | null;
+    secondaryShape: FaceShapeId | null;
+    preferences: StylingPreferences;
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Phase 3: Virtual Try-On Studio Types                                      */
+/* -------------------------------------------------------------------------- */
+
+export type TryOnCategory = RecommendationCategory;
+
+export type TryOnFringeModifier = 'default' | 'none' | 'curtain' | 'wispy' | 'side-swept';
+export type TryOnPartingModifier = 'default' | 'center' | 'side-left' | 'side-right' | 'brushed-back';
+export type TryOnHairTextureModifier = 'match-photo' | 'straight' | 'wavy' | 'curly' | 'coily';
+
+export type TryOnBeardDensityModifier = 'natural' | 'light' | 'medium' | 'full';
+export type TryOnNecklineModifier = 'soft' | 'crisp';
+
+export type TryOnFrameWidthModifier = 'compact' | 'balanced' | 'slightly-wider';
+export type TryOnFrameFinishModifier = 'tortoise' | 'espresso-acetate' | 'brushed-gold' | 'matte-black' | 'translucent-champagne';
+
+export interface TryOnModifiers {
+  fringe?: TryOnFringeModifier;
+  parting?: TryOnPartingModifier;
+  hairTexture?: TryOnHairTextureModifier;
+  beardDensity?: TryOnBeardDensityModifier;
+  neckline?: TryOnNecklineModifier;
+  frameWidth?: TryOnFrameWidthModifier;
+  frameFinish?: TryOnFrameFinishModifier;
+}
+
+export interface TryOnPreset {
+  id: string;
+  category: TryOnCategory;
+  name: string;
+  shortLabel: string;
+  description: string;
+  /** True when the preset maps directly to a Phase 2 recommendation catalog ID. */
+  linkedToCatalog: boolean;
+  /** Optional Phase 2 badge text (e.g. length band, frame shape, beard length). */
+  metaLabel: string;
+  /** Concise editing prompt directive describing the physical change accurately. */
+  promptDirective: string;
+  /** Guardrails to reduce distortion of facial identity and background. */
+  categoryGuardrail: string;
+}
+
+export interface TryOnFramingHints {
+  faceShape?: FaceShapeId;
+  faceHeightToWidthRatio?: number;
+  rollDeg?: number;
+  lightingStatus?: LightingAssessment['status'];
+  poseStatus?: PoseAssessment['status'];
+  faceWidthFraction?: number;
+  faceHeightFraction?: number;
+}
+
+export interface TryOnRequestPayload {
+  /** Base64-encoded image bytes (without data: URL prefix). */
+  imageBase64: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  category: TryOnCategory;
+  styleId: string;
+  modifiers?: TryOnModifiers;
+  /** Explicit user consent acknowledging one-time external provider processing. */
+  consent: boolean;
+  /** Optional non-image numeric framing context derived locally by MediaPipe. */
+  framingHints?: TryOnFramingHints;
+}
+
+export interface TryOnProviderStatus {
+  configured: boolean;
+  provider: string;
+  model: string;
+  maxBytes: number;
+  acceptedMimeTypes: Array<'image/jpeg' | 'image/png' | 'image/webp'>;
+  retentionPolicy: string;
+  estimatedCostUsd: string;
+  reason?: string;
+}
+
+export interface TryOnSuccessResponse {
+  ok: true;
+  imageDataUrl: string;
+  mimeType: string;
+  provider: string;
+  model: string;
+  styleId: string;
+  category: TryOnCategory;
+  processingMs: number;
+  notice: string;
+}
+
+export interface TryOnErrorResponse {
+  ok: false;
+  code:
+    | 'PROVIDER_NOT_CONFIGURED'
+    | 'CONSENT_REQUIRED'
+    | 'INVALID_REQUEST'
+    | 'UNSUPPORTED_MEDIA'
+    | 'IMAGE_TOO_LARGE'
+    | 'RATE_LIMITED'
+    | 'SAFETY_BLOCKED'
+    | 'UPSTREAM_ERROR'
+    | 'TIMEOUT';
+  error: string;
+  retryable: boolean;
+}
+
