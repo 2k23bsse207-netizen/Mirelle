@@ -13,7 +13,6 @@
     "@google/genai": "^3.12.0",
     "@mediapipe/tasks-vision": "^1.5.0",
     "@tailwindcss/postcss": "^4.3.5",
-    "@typescript/typescript-darwin-x64": "^7.1.2",
     "framer-motion": "^15.0.3",
     "lucide-react": "^0.546.0",
     "next": "^16.5.3",
@@ -29,6 +28,7 @@
     "typescript": "^7.0.2"
   },
   "optionalDependencies": {
+    "@typescript/typescript-darwin-x64": "^7.1.2",
     "lightningcss-darwin-x64": "^1.33.0"
   }
 }
