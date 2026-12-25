@@ -30,6 +30,7 @@ import { PortraitAnalysisViewer } from '@/components/PortraitAnalysisViewer';
 import { usePortrait } from '@/context/PortraitContext';
 import { FACE_SHAPE_MAP } from '@/data/faceShapes';
 import {
+  analyzePortraitFromFrames,
   analyzePortraitFromUrl,
   detectLiveFrame,
   disposeFaceLandmarker,
@@ -66,6 +67,8 @@ const STABILITY_HOLD_MS = 1200; // ~1.2s steady hold before countdown starts
 const COUNTDOWN_SECONDS = 3;
 const COUNTDOWN_STEP_MS = 850;
 const CAPTURE_FLASH_MS = 260;
+const CAPTURE_FRAME_COUNT = 3; // frames per capture — median combination cancels landmark jitter
+const CAPTURE_FRAME_INTERVAL_MS = 200; // ~200 ms between frames while the user holds still
 
 const ANALYSIS_STEPS: Array<{ id: AnalysisStage; label: string }> = [
   { id: 'loading_model', label: 'Load model' },
@@ -528,14 +531,22 @@ export function DetectorStudio() {
       setAnalysisStage('loading_model');
 
       try {
-        const result = await analyzePortraitFromUrl(photo.previewUrl, {
-          onStage: (stage) => {
+        // Camera captures carry up to two extra frames for median stabilization;
+        // uploads keep the original single-frame behaviour.
+        const frameUrls = photo.analysisFrameUrls?.length
+          ? [photo.previewUrl, ...photo.analysisFrameUrls]
+          : null;
+        const analysisOptions = {
+          onStage: (stage: AnalysisStage) => {
             if (reqId === analysisRequestIdRef.current) {
               setAnalysisStage(stage);
             }
           },
           isCancelled: () => reqId !== analysisRequestIdRef.current,
-        });
+        };
+        const result = frameUrls
+          ? await analyzePortraitFromFrames(frameUrls, analysisOptions)
+          : await analyzePortraitFromUrl(photo.previewUrl, analysisOptions);
 
         if (reqId !== analysisRequestIdRef.current) return;
 
@@ -932,48 +943,93 @@ export function DetectorStudio() {
         return;
       }
 
-      if (facingMode === 'user') {
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
       const captureSessionId = cameraRequestIdRef.current;
-      canvas.toBlob(
-        (blob) => {
-          if (captureSessionId !== cameraRequestIdRef.current) {
-            captureInProgressRef.current = false;
+      const sessionLive = () =>
+        cameraRequestIdRef.current === captureSessionId &&
+        cameraActiveRef.current &&
+        Boolean(
+          videoRef.current &&
+            videoRef.current.readyState >= 2 &&
+            videoRef.current.videoWidth
+        );
+
+      // Draws the current video frame (mirrored for the front camera) and
+      // encodes it; resolves null if the camera session ended mid-capture.
+      const grabFrame = (): Promise<Blob | null> =>
+        new Promise((resolve) => {
+          const live = videoRef.current;
+          if (!sessionLive() || !live) {
+            resolve(null);
             return;
           }
-          if (!blob) {
-            captureInProgressRef.current = false;
-            setErrorMessage('Could not encode snapshot image. Please try again.');
-            setIsProcessing(false);
-            return;
+          ctx.save();
+          if (facingMode === 'user') {
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
           }
-          // Cancel any in-flight file load or analysis so stale results cannot overwrite this capture
-          fileRequestIdRef.current += 1;
-          analysisRequestIdRef.current += 1;
-          const previewUrl = URL.createObjectURL(blob);
-          stopCamera();
-          const nextPhoto: UploadedPhotoState = {
-            previewUrl,
-            fileName: fromAuto ? 'camera-auto-portrait.jpg' : 'camera-portrait.jpg',
-            width: canvas.width,
-            height: canvas.height,
-            sizeBytes: blob.size,
-            source: 'camera',
-            mimeType: 'image/jpeg',
-            analysis: null,
-          };
-          setIsAnalyzing(false);
-          setOverlayMode('measurements');
-          setUploadedPhoto(nextPhoto);
+          ctx.drawImage(live, 0, 0, canvas.width, canvas.height);
+          ctx.restore();
+          canvas.toBlob((blob) => {
+            resolve(cameraRequestIdRef.current === captureSessionId ? blob : null);
+          }, 'image/jpeg', 0.92);
+        });
+
+      // Grab CAPTURE_FRAME_COUNT frames ~CAPTURE_FRAME_INTERVAL_MS apart so the
+      // analysis can median-combine them and cancel landmark jitter. The
+      // camera stays live until every frame is collected.
+      void (async () => {
+        const blobs: Array<Blob | null> = [await grabFrame()];
+        for (let i = 1; i < CAPTURE_FRAME_COUNT; i += 1) {
+          await new Promise((resolve) =>
+            window.setTimeout(resolve, CAPTURE_FRAME_INTERVAL_MS)
+          );
+          if (cameraRequestIdRef.current !== captureSessionId) break;
+          blobs.push(await grabFrame());
+        }
+
+        // Camera stopped / switched / retaken while frames were being
+        // collected: discard this capture so stale frames can never land.
+        if (cameraRequestIdRef.current !== captureSessionId) {
+          captureInProgressRef.current = false;
           setIsProcessing(false);
-        },
-        'image/jpeg',
-        0.92
-      );
+          return;
+        }
+
+        const primaryBlob = blobs[0];
+        if (!primaryBlob) {
+          captureInProgressRef.current = false;
+          setErrorMessage('Could not encode snapshot image. Please try again.');
+          setIsProcessing(false);
+          return;
+        }
+
+        // Cancel any in-flight file load or analysis so stale results cannot overwrite this capture
+        fileRequestIdRef.current += 1;
+        analysisRequestIdRef.current += 1;
+
+        const previewUrl = URL.createObjectURL(primaryBlob);
+        const analysisFrameUrls = blobs
+          .slice(1)
+          .filter((blob): blob is Blob => blob !== null)
+          .map((blob) => URL.createObjectURL(blob));
+
+        stopCamera();
+        const nextPhoto: UploadedPhotoState = {
+          previewUrl,
+          analysisFrameUrls: analysisFrameUrls.length > 0 ? analysisFrameUrls : undefined,
+          fileName: fromAuto ? 'camera-auto-portrait.jpg' : 'camera-portrait.jpg',
+          width: canvas.width,
+          height: canvas.height,
+          sizeBytes: primaryBlob.size,
+          source: 'camera',
+          mimeType: 'image/jpeg',
+          analysis: null,
+        };
+        setIsAnalyzing(false);
+        setOverlayMode('measurements');
+        setUploadedPhoto(nextPhoto);
+        setIsProcessing(false);
+      })();
     },
     [facingMode, resetAutoCapture, setUploadedPhoto, stopCamera]
   );
@@ -1968,7 +2024,7 @@ export function DetectorStudio() {
             contentClassName="p-5 space-y-4 text-[13.5px] leading-[1.66] text-[#565752]"
           >
             <p>
-              Mirelle runs MediaPipe Face Landmarker directly inside your browser to map 478 facial landmarks for proportion ratios (height-to-width, forehead/cheek/jaw balance, and vertical thirds). Live framing checks run continuously for centering, distance, head angle, visibility, lighting, and sharpness before automatic capture starts.
+              Mirelle runs MediaPipe Face Landmarker directly inside your browser to map 478 facial landmarks for proportion ratios (height-to-width, forehead/cheek/jaw balance, and vertical thirds). Live framing checks run continuously for centering, distance, head angle, visibility, lighting, and sharpness before automatic capture starts. Each capture records three frames about a fifth of a second apart and combines them to steady the measurements.
             </p>
 
             {(uploadedPhoto || cameraActive) && (

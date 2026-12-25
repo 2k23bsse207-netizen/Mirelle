@@ -436,6 +436,81 @@ export function calculateFacialMeasurements(
 }
 
 /**
+ * Element-wise median across measurements of the SAME face captured in quick
+ * succession. The caller must first verify the frames are pose/position
+ * compatible (see areCaptureFramesCompatible) — the median rejects landmark
+ * jitter but must never blend measurements taken in different poses.
+ *
+ * Derived fields (vertical thirds sum, lower-to-upper ratio, normalized bars)
+ * are recomputed from the median primitives so internal invariants hold.
+ * Landmark count and anchor points stay from the first (primary) frame.
+ */
+export function medianFacialMeasurements(frames: FacialMeasurements[]): FacialMeasurements {
+  if (frames.length === 0) {
+    throw new Error('medianFacialMeasurements requires at least one frame.');
+  }
+  if (frames.length === 1) {
+    return frames[0];
+  }
+
+  const median = (values: number[]): number => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  };
+  const primary = frames[0];
+  const pick = (select: (m: FacialMeasurements) => number): number => median(frames.map(select));
+
+  const faceHeightToWidthRatio = round(pick((m) => m.faceHeightToWidthRatio), 2);
+  const foreheadToCheekboneRatio = round(pick((m) => m.foreheadToCheekboneRatio), 2);
+  const jawToCheekboneRatio = round(pick((m) => m.jawToCheekboneRatio), 2);
+  const foreheadToJawRatio = round(pick((m) => m.foreheadToJawRatio), 2);
+  const chinTaperRatio = round(pick((m) => m.chinTaperRatio), 2);
+  const jawAngleDeg = round(pick((m) => m.jawAngleDeg), 1);
+
+  // Median each third independently, then re-enforce the sum-to-100 invariant
+  // with the same rounding rule calculateFacialMeasurements uses.
+  const rawUpper = pick((m) => m.verticalThirds.upper);
+  const rawMiddle = pick((m) => m.verticalThirds.middle);
+  const rawLower = pick((m) => m.verticalThirds.lower);
+  const rawSum = rawUpper + rawMiddle + rawLower;
+  const scale = rawSum > 0 ? 100 / rawSum : 1;
+  const upper = round(rawUpper * scale, 1);
+  const middle = round(rawMiddle * scale, 1);
+  const lower = round(Math.max(0, 100 - upper - middle), 1);
+
+  const lowerToUpperRatio =
+    upper > 0 ? round(lower / upper, 2) : primary.lowerToUpperRatio;
+
+  // Rebuild derived bars on a cheekbone = 1 basis, mirroring the original formula.
+  const foreheadW = foreheadToCheekboneRatio;
+  const jawW = jawToCheekboneRatio;
+  const maxSpan = Math.max(foreheadW, 1, jawW);
+  const normalizedBars = {
+    forehead: Math.round((foreheadW / maxSpan) * 100),
+    cheekbones: Math.round((1 / maxSpan) * 100),
+    jawline: Math.round((jawW / maxSpan) * 100),
+    faceHeight: Math.round(
+      Math.max(36, Math.min(100, ((faceHeightToWidthRatio - 0.7) / 0.78) * 100))
+    ),
+  };
+
+  return {
+    faceHeightToWidthRatio,
+    foreheadToCheekboneRatio,
+    jawToCheekboneRatio,
+    foreheadToJawRatio,
+    chinTaperRatio,
+    jawAngleDeg,
+    verticalThirds: { upper, middle, lower },
+    lowerToUpperRatio,
+    normalizedBars,
+    landmarksCount: primary.landmarksCount,
+    anchors: primary.anchors,
+  };
+}
+
+/**
  * Anthropometric feature prototypes calibrated strictly to MediaPipe's
  * 478-landmark topology (where forehead landmark #10 sits slightly below
  * the true scalp hairline, yielding slightly shorter L/W values than

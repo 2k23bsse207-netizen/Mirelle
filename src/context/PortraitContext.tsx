@@ -40,6 +40,7 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
     DEFAULT_STYLING_PREFERENCES
   );
   const latestUrlRef = useRef<string | null>(null);
+  const latestFrameUrlsRef = useRef<string[]>([]);
 
   // Hydrate non-sensitive styling preferences after mount to prevent SSR mismatch.
   // Uploaded photographs and facial landmarks remain strictly ephemeral in memory.
@@ -91,8 +92,10 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
     setPhotoState((prev) => {
       if (prev?.previewUrl && prev.previewUrl !== nextPhoto?.previewUrl) {
         URL.revokeObjectURL(prev.previewUrl);
+        prev.analysisFrameUrls?.forEach((url) => URL.revokeObjectURL(url));
       }
       latestUrlRef.current = nextPhoto?.previewUrl ?? null;
+      latestFrameUrlsRef.current = nextPhoto?.analysisFrameUrls ?? [];
       return nextPhoto;
     });
   }, []);
@@ -102,6 +105,7 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
       if (latestUrlRef.current) {
         URL.revokeObjectURL(latestUrlRef.current);
       }
+      latestFrameUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 

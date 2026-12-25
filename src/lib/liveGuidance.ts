@@ -88,12 +88,31 @@ export interface LiveGuidanceResult {
   isSuboptimal: boolean;
 }
 
-/** Normalized frame-relative thresholds (resolution-independent). */
+/**
+ * Normalized frame-relative thresholds (resolution-independent).
+ *
+ * Distance band derivation (measured against the old 0.27–0.80 / 0.16–0.72
+ * band — the width bounds bind first on portrait phones, the height bounds on
+ * landscape laptops, so effective bands were ~0.27–0.567 (9:16) and
+ * ~0.40–0.80 (16:9), a ≈2.0–2.1× spread in apparent face size, i.e. the
+ * camera-to-subject distance could vary ~2× between two "ready" captures and
+ * still pass. Perspective distortion scales inversely with subject distance,
+ * so that spread is the dominant source of close-vs-far disagreement.
+ *
+ * New bounds cut the spread to ≈1.78× (9:16: 0.30–0.535) and ≈1.56× (16:9:
+ * 0.42–0.66) while staying reachable at natural distances:
+ * - min height 0.30 keeps phone-at-arm's-length framing (0.38–0.50) easy;
+ *   on laptops the width bound (0.17) still binds at ≈0.42, only 6% above
+ *   the old ≈0.40, so no awkward lean-in is required.
+ * - max height 0.66 keeps the full face inside the 0.025 edge margin at the
+ *   worst allowed centering (0.48 ± 0.17) and excludes the extreme close-ups
+ *   that produced the strongest perspective skew.
+ */
 export const LIVE_GUIDANCE_THRESHOLDS = {
-  minHeightRatio: 0.27,
-  maxHeightRatio: 0.80,
-  minWidthRatio: 0.16,
-  maxWidthRatio: 0.72,
+  minHeightRatio: 0.30,
+  maxHeightRatio: 0.66,
+  minWidthRatio: 0.17,
+  maxWidthRatio: 0.68,
   centerXTolerance: 0.15,
   centerYTolerance: 0.17,
   targetCenterY: 0.48,
@@ -111,6 +130,51 @@ export const LIVE_GUIDANCE_THRESHOLDS = {
   maxSizeMotionDelta: 0.044,
   maxRollMotionDeltaDeg: 5.5,
 } as const;
+
+/**
+ * Yaw is estimated from cheekbone z-depth and runs noticeably noisier than
+ * roll, so cross-frame yaw tolerance is slightly looser than the 5.5° roll
+ * motion tolerance. A real head turn within 200 ms exceeds this quickly.
+ */
+export const MAX_CAPTURE_YAW_DELTA_DEG = 6;
+
+export interface CaptureFrameMetrics {
+  centerXRatio: number;
+  centerYRatio: number;
+  widthRatio: number;
+  heightRatio: number;
+  rollDeg: number;
+  yawAngleDeg: number;
+}
+
+/**
+ * Decides whether a secondary capture frame may be combined with the primary
+ * frame. Reuses the proven live-motion tolerances (center 0.038 / size 0.044 /
+ * roll 5.5°) plus the yaw tolerance above — frames outside these bounds are
+ * treated as different poses and must never be median-blended.
+ */
+export function areCaptureFramesCompatible(
+  primary: CaptureFrameMetrics,
+  frame: CaptureFrameMetrics
+): boolean {
+  const centerDelta = Math.hypot(
+    frame.centerXRatio - primary.centerXRatio,
+    frame.centerYRatio - primary.centerYRatio
+  );
+  const sizeDelta = Math.max(
+    Math.abs(frame.widthRatio - primary.widthRatio),
+    Math.abs(frame.heightRatio - primary.heightRatio)
+  );
+  const rollDelta = Math.abs(frame.rollDeg - primary.rollDeg);
+  const yawDelta = Math.abs(frame.yawAngleDeg - primary.yawAngleDeg);
+
+  return (
+    centerDelta <= LIVE_GUIDANCE_THRESHOLDS.maxCenterMotionDelta &&
+    sizeDelta <= LIVE_GUIDANCE_THRESHOLDS.maxSizeMotionDelta &&
+    rollDelta <= LIVE_GUIDANCE_THRESHOLDS.maxRollMotionDeltaDeg &&
+    yawDelta <= MAX_CAPTURE_YAW_DELTA_DEG
+  );
+}
 
 export function createInitialGuidance(): LiveGuidanceResult {
   return {

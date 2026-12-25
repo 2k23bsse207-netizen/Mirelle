@@ -102,6 +102,7 @@ export type AnalysisErrorCode =
   | 'extreme_pose'
   | 'incomplete_landmarks'
   | 'unsupported_image'
+  | 'unstable_capture'
   | 'model_error';
 
 export interface LightingAssessment {
@@ -248,6 +249,12 @@ export interface UploadedPhotoState {
   sizeBytes: number;
   source: 'upload' | 'camera';
   mimeType: string;
+  /**
+   * Camera captures only: the two extra frames grabbed ~200 ms after the
+   * primary frame, used to stabilize measurements via median combination.
+   * Uploads omit this and fall back to single-frame analysis.
+   */
+  analysisFrameUrls?: string[];
   analysis?: FaceAnalysisResult | null;
 }
 
