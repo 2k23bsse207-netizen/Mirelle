@@ -86,7 +86,7 @@ export function AbstractPortraitCanvas({
 
   return (
     <div
-      className={`relative rounded-[20px] bg-[#E8E2D8] overflow-hidden select-none shadow-[0_28px_72px_-32px_rgba(36,37,34,0.22)] ${className}`}
+      className={`relative rounded-[20px] bg-[var(--surface-strong)] overflow-hidden select-none shadow-[0_28px_72px_-32px_rgba(36,37,34,0.22)] ${className}`}
     >
       {/* Sculptural porcelain bust photograph cropped cleanly on center axis */}
       <motion.div
@@ -140,12 +140,12 @@ export function AbstractPortraitCanvas({
               y1={activeNode.cy * 1.2}
               x2="88"
               y2={activeNode.cy * 1.2}
-              stroke="#B99A72"
+              stroke="var(--accent)"
               strokeWidth="0.45"
             />
             {/* Endpoint ticks */}
-            <line x1="12" y1={activeNode.cy * 1.2 - 1.8} x2="12" y2={activeNode.cy * 1.2 + 1.8} stroke="#242522" strokeWidth="0.45" />
-            <line x1="88" y1={activeNode.cy * 1.2 - 1.8} x2="88" y2={activeNode.cy * 1.2 + 1.8} stroke="#242522" strokeWidth="0.45" />
+            <line x1="12" y1={activeNode.cy * 1.2 - 1.8} x2="12" y2={activeNode.cy * 1.2 + 1.8} stroke="var(--text)" strokeWidth="0.45" />
+            <line x1="88" y1={activeNode.cy * 1.2 - 1.8} x2="88" y2={activeNode.cy * 1.2 + 1.8} stroke="var(--text)" strokeWidth="0.45" />
           </motion.g>
         ) : (
           <motion.g
@@ -160,11 +160,11 @@ export function AbstractPortraitCanvas({
               y1="14"
               x2="50"
               y2="92"
-              stroke="#B99A72"
+              stroke="var(--accent)"
               strokeWidth="0.5"
             />
-            <line x1="47.5" y1="14" x2="52.5" y2="14" stroke="#242522" strokeWidth="0.45" />
-            <line x1="47.5" y1="92" x2="52.5" y2="92" stroke="#242522" strokeWidth="0.45" />
+            <line x1="47.5" y1="14" x2="52.5" y2="14" stroke="var(--text)" strokeWidth="0.45" />
+            <line x1="47.5" y1="92" x2="52.5" y2="92" stroke="var(--text)" strokeWidth="0.45" />
             {/* Quiet horizontal eye & chin registration hairlines */}
             <line x1="28" y1="47" x2="72" y2="47" stroke="rgba(36,37,34,0.3)" strokeWidth="0.25" strokeDasharray="1.4 1.4" />
             <line x1="34" y1="74" x2="66" y2="74" stroke="rgba(36,37,34,0.3)" strokeWidth="0.25" strokeDasharray="1.4 1.4" />
@@ -183,28 +183,28 @@ export function AbstractPortraitCanvas({
             aria-label={`Highlight ${node.label} — ${node.readout}`}
             aria-pressed={active}
             style={{ left: `${node.cx}%`, top: `${node.cy}%` }}
-            className={`group absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center cursor-pointer transition-transform duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242522] rounded-full ${
+            className={`group absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center cursor-pointer transition-transform duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] rounded-full ${
               active ? 'z-20 scale-110' : 'z-10 hover:scale-110'
             }`}
           >
             <span
               className={`flex items-center justify-center rounded-full border transition-all duration-200 ${
                 active
-                  ? 'w-7 h-7 bg-[#242522]/90 border-[#B99A72] shadow-[0_6px_16px_rgba(36,37,34,0.35)]'
-                  : 'w-5 h-5 bg-[#FAF9F6]/90 border-[#242522]/55 group-hover:border-[#242522]'
+                  ? 'w-7 h-7 bg-[var(--text)]/90 border-[var(--accent)] shadow-[0_6px_16px_rgba(36,37,34,0.35)]'
+                  : 'w-5 h-5 bg-[var(--background)]/90 border-[var(--text)]/55 group-hover:border-[var(--text)]'
               }`}
             >
               <span
                 className={`rounded-full transition-colors ${
-                  active ? 'w-2 h-2 bg-[#B99A72]' : 'w-1.5 h-1.5 bg-[#242522]'
+                  active ? 'w-2 h-2 bg-[var(--accent)]' : 'w-1.5 h-1.5 bg-[var(--text)]'
                 }`}
               />
             </span>
             <span
               className={`pointer-events-none absolute left-full ml-2.5 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-opacity duration-200 ${
                 active
-                  ? 'bg-[#242522] text-[#FAF9F6] opacity-100 shadow-sm'
-                  : 'bg-[#FAF9F6]/92 text-[#242522] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
+                  ? 'bg-[var(--text)] text-[var(--background)] opacity-100 shadow-sm'
+                  : 'bg-[var(--background)]/92 text-[var(--text)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
               }`}
             >
               {node.label}
@@ -214,16 +214,16 @@ export function AbstractPortraitCanvas({
       })}
 
       {/* Minimal bottom plate caption bar inside frame */}
-      <div className="absolute inset-x-0 bottom-0 px-5 py-4 flex items-end justify-between gap-4 text-[#FAF9F6]">
+      <div className="absolute inset-x-0 bottom-0 px-5 py-4 flex items-end justify-between gap-4 text-[var(--background)]">
         <div>
-          <p className="text-[11px] tracking-[0.14em] uppercase text-[#FAF9F6]/75">
+          <p className="text-[11px] tracking-[0.14em] uppercase text-[var(--background)]/75">
             Active region
           </p>
           <p className="font-serif text-[21px] leading-tight mt-0.5">
-            {activeNode.label} — <span className="italic text-[#E4CFAF]">{activeNode.readout}</span>
+            {activeNode.label} — <span className="italic text-[var(--accent)]">{activeNode.readout}</span>
           </p>
         </div>
-        <span className="text-[11.5px] tabular-nums text-[#FAF9F6]/80 shrink-0">
+        <span className="text-[11.5px] tabular-nums text-[var(--background)]/80 shrink-0">
           Tap pins to inspect
         </span>
       </div>
@@ -405,10 +405,10 @@ export function EditorialShapePlate({
   const art = SHAPE_ART[shape];
   const profile = FACE_SHAPE_MAP[shape];
   const isDark = variant === 'dark';
-  const ink = isDark ? '#FAF9F6' : '#242522';
+  const ink = isDark ? 'var(--background)' : 'var(--text)';
   const muted = isDark ? 'rgba(250,249,246,0.42)' : 'rgba(36,37,34,0.34)';
-  const accent = '#B99A72';
-  const faceFill = isDark ? '#2D2E2A' : '#FAF9F6';
+  const accent = 'var(--accent)';
+  const faceFill = isDark ? 'var(--surface)' : 'var(--background)';
   const hatchId = `hatch-${shape}-${variant}`;
 
   return (
@@ -427,7 +427,7 @@ export function EditorialShapePlate({
               y1="0"
               x2="0"
               y2="5"
-              stroke={isDark ? '#B99A72' : '#242522'}
+              stroke={isDark ? 'var(--accent)' : 'var(--text)'}
               strokeWidth={isDark ? '0.65' : '0.55'}
               opacity={isDark ? '0.28' : '0.14'}
             />
@@ -440,7 +440,7 @@ export function EditorialShapePlate({
         {/* Sculptural neck & shoulder suggestion */}
         <path
           d={`M${120 - art.neckW} ${art.chinY - 12} L${120 - art.neckW - 4} 260 L${120 + art.neckW + 4} 260 L${120 + art.neckW} ${art.chinY - 12} Z`}
-          fill={isDark ? 'rgba(250,249,246,0.06)' : '#ECE7DE'}
+          fill={isDark ? 'rgba(250,249,246,0.06)' : 'var(--surface-strong)'}
         />
         <path
           d={`M${120 - art.neckW} ${art.chinY - 8} L${120 - art.neckW - 3} 252 M${120 + art.neckW} ${art.chinY - 8} L${120 + art.neckW + 3} 252`}
@@ -460,7 +460,7 @@ export function EditorialShapePlate({
         <path d={art.earR} stroke={ink} strokeWidth="1.2" opacity="0.65" />
 
         {/* Cranial hair cap (solid matte ink with hairline contour) */}
-        <path d={art.hairPath} fill={isDark ? '#B99A72' : '#242522'} opacity={isDark ? '0.26' : '0.9'} />
+        <path d={art.hairPath} fill={isDark ? 'var(--accent)' : 'var(--text)'} opacity={isDark ? '0.26' : '0.9'} />
 
         {/* Face silhouette */}
         <path
@@ -495,7 +495,7 @@ export function EditorialShapePlate({
               textAnchor="middle"
               fontSize="8.6"
               fontWeight="600"
-              fill={isDark ? '#E4CFAF' : '#6A5337'}
+              fill={isDark ? 'var(--accent)' : 'var(--accent-deep)'}
               transform={`rotate(-90 15 ${(art.topY + art.chinY) / 2})`}
               letterSpacing="0.09em"
             >
@@ -506,7 +506,7 @@ export function EditorialShapePlate({
             <line x1={art.fhX[0]} y1={art.fhY} x2={art.fhX[1]} y2={art.fhY} stroke={accent} strokeWidth="1.2" strokeDasharray="3 2.5" />
             <circle cx={art.fhX[0]} cy={art.fhY} r="2.4" fill={ink} />
             <circle cx={art.fhX[1]} cy={art.fhY} r="2.4" fill={ink} />
-            <text x="205" y={art.fhY + 3} fontSize="8.6" fontWeight="600" fill={isDark ? '#E4CFAF' : '#6A5337'}>FH</text>
+            <text x="205" y={art.fhY + 3} fontSize="8.6" fontWeight="600" fill={isDark ? 'var(--accent)' : 'var(--accent-deep)'}>FH</text>
 
             {/* CB (primary widest plane) */}
             <line x1={art.cbX[0]} y1={art.cbY} x2={art.cbX[1]} y2={art.cbY} stroke={accent} strokeWidth="1.8" />
@@ -518,7 +518,7 @@ export function EditorialShapePlate({
             <line x1={art.jwX[0]} y1={art.jwY} x2={art.jwX[1]} y2={art.jwY} stroke={accent} strokeWidth="1.2" strokeDasharray="3 2.5" />
             <circle cx={art.jwX[0]} cy={art.jwY} r="2.4" fill={ink} />
             <circle cx={art.jwX[1]} cy={art.jwY} r="2.4" fill={ink} />
-            <text x="205" y={art.jwY + 3} fontSize="8.6" fontWeight="600" fill={isDark ? '#E4CFAF' : '#6A5337'}>JW</text>
+            <text x="205" y={art.jwY + 3} fontSize="8.6" fontWeight="600" fill={isDark ? 'var(--accent)' : 'var(--accent-deep)'}>JW</text>
 
             {/* Subtle jaw plate note */}
             <text
@@ -527,7 +527,7 @@ export function EditorialShapePlate({
               textAnchor="middle"
               fontSize="8.8"
               letterSpacing="0.13em"
-              fill={isDark ? 'rgba(250,249,246,0.72)' : '#5B5C57'}
+              fill={isDark ? 'rgba(250,249,246,0.72)' : 'var(--text-muted)'}
             >
               {art.jawLabel.toUpperCase()}
             </text>
@@ -564,14 +564,14 @@ export function ShapeProportionBars({
         <div key={row.label} className="grid grid-cols-[88px_1fr] items-center gap-3">
           <span
             className={`text-[12px] font-medium ${
-              isDark ? 'text-[#FAF9F6]/75' : 'text-[#565752]'
+              isDark ? 'text-[var(--background)]/75' : 'text-[var(--text-secondary)]'
             }`}
           >
             {row.label}
           </span>
           <div
             className={`h-[4px] w-full overflow-hidden ${
-              isDark ? 'bg-[#FAF9F6]/14' : 'bg-[#EAE5DC]'
+              isDark ? 'bg-[var(--background)]/14' : 'bg-[var(--surface-strong)]'
             }`}
           >
             <motion.div
@@ -579,7 +579,7 @@ export function ShapeProportionBars({
               animate={{ scaleX: row.value / 100 }}
               transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
               style={{ transformOrigin: 'left center' }}
-              className="h-full bg-[#B99A72]"
+              className="h-full bg-[var(--accent)]"
             />
           </div>
         </div>
@@ -601,10 +601,10 @@ export function HairstyleSilhouetteVisual({
   active?: boolean;
   compact?: boolean;
 }) {
-  const hairInk = active ? '#242522' : '#353732';
-  const strand = active ? '#FAF9F6' : '#E8E2D8';
-  const accent = '#B99A72';
-  const bg = active ? '#EFEBE3' : '#F6F3EE';
+  const hairInk = active ? 'var(--text)' : 'var(--text)';
+  const strand = active ? 'var(--background)' : 'var(--surface-strong)';
+  const accent = 'var(--accent)';
+  const bg = active ? 'var(--surface-soft)' : 'var(--surface)';
   const hatchId = `hair-hatch-${styleId}-${compact ? 'c' : 'l'}`;
 
   const renderHairBack = () => {
@@ -872,26 +872,26 @@ export function HairstyleSilhouetteVisual({
       >
         <defs>
           <pattern id={hatchId} width="4.5" height="4.5" patternTransform="rotate(38)" patternUnits="userSpaceOnUse">
-            <line x1="0" y1="0" x2="0" y2="4.5" stroke="#242522" strokeWidth="0.5" opacity="0.12" />
+            <line x1="0" y1="0" x2="0" y2="4.5" stroke="var(--text)" strokeWidth="0.5" opacity="0.12" />
           </pattern>
         </defs>
 
         {/* Neck & collarbone editorial framing */}
-        <path d="M96 156 L94 196 C78 202, 62 208, 54 222 L166 222 C158 208, 142 202, 126 196 L124 156 Z" fill="#FAF9F6" stroke="#242522" strokeWidth="0.95" opacity="0.9" />
+        <path d="M96 156 L94 196 C78 202, 62 208, 54 222 L166 222 C158 208, 142 202, 126 196 L124 156 Z" fill="var(--background)" stroke="var(--text)" strokeWidth="0.95" opacity="0.9" />
         <path d="M124 156 L126 196 C140 202, 152 208, 160 222 L110 222 L110 168 Z" fill={`url(#${hatchId})`} />
 
         {/* Hair back mass */}
         {renderHairBack()}
 
         {/* Sculpted ears */}
-        <path d="M74 114 C69 114, 69 130, 75 133" stroke="#242522" strokeWidth="0.95" opacity="0.55" />
-        <path d="M146 114 C151 114, 151 130, 145 133" stroke="#242522" strokeWidth="0.95" opacity="0.55" />
+        <path d="M74 114 C69 114, 69 130, 75 133" stroke="var(--text)" strokeWidth="0.95" opacity="0.55" />
+        <path d="M146 114 C151 114, 151 130, 145 133" stroke="var(--text)" strokeWidth="0.95" opacity="0.55" />
 
         {/* Clean editorial fashion-sketch face profile */}
         <path
           d="M110 62 C136 62, 146 86, 145 114 C144 142, 129 164, 110 166 C91 164, 76 142, 75 114 C74 86, 84 62, 110 62 Z"
-          fill="#FAF9F6"
-          stroke="#242522"
+          fill="var(--background)"
+          stroke="var(--text)"
           strokeWidth="1.2"
         />
         {/* Subtle side shadow plane */}
@@ -901,7 +901,7 @@ export function HairstyleSilhouetteVisual({
         />
 
         {/* Restrained lookbook brow/nose/lip ink strokes */}
-        <g stroke="#242522" strokeLinecap="round" opacity="0.58">
+        <g stroke="var(--text)" strokeLinecap="round" opacity="0.58">
           <path d="M88 101 Q96 97 104 100 M116 100 Q124 97 132 101" strokeWidth="1.05" />
           <path d="M110 112 L108 128 Q110 131 113 128" strokeWidth="0.85" fill="none" />
           <path d="M99 140 Q110 144 121 140" strokeWidth="1" fill="none" />
@@ -919,8 +919,8 @@ export function HairstyleSilhouetteVisual({
 /* -------------------------------------------------------------------------- */
 
 function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
-  const frameDark = '#242522';
-  const metal = '#B99A72';
+  const frameDark = 'var(--text)';
+  const metal = 'var(--accent)';
   const lensTint = 'rgba(232, 226, 216, 0.35)';
 
   return (
@@ -935,8 +935,8 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           <line x1="239" y1="28" x2="248" y2="28" stroke={metal} strokeWidth="4" />
           <circle cx="27" cy="28" r="1.8" fill={metal} />
           <circle cx="233" cy="28" r="1.8" fill={metal} />
-          <line x1="34" y1="28" x2="54" y2="48" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.6" />
-          <line x1="164" y1="28" x2="184" y2="48" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.6" />
+          <line x1="34" y1="28" x2="54" y2="48" stroke="var(--background)" strokeWidth="1.6" opacity="0.6" />
+          <line x1="164" y1="28" x2="184" y2="48" stroke="var(--background)" strokeWidth="1.6" opacity="0.6" />
         </g>
       )}
       {shape === 'round' && (
@@ -960,8 +960,8 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           <path d="M108 36 C122 30, 138 30, 152 36" stroke={frameDark} strokeWidth="5.2" />
           <circle cx="26" cy="27" r="2" fill={metal} />
           <circle cx="234" cy="27" r="2" fill={metal} />
-          <line x1="40" y1="30" x2="62" y2="54" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.55" />
-          <line x1="178" y1="30" x2="200" y2="54" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.55" />
+          <line x1="40" y1="30" x2="62" y2="54" stroke="var(--background)" strokeWidth="1.6" opacity="0.55" />
+          <line x1="178" y1="30" x2="200" y2="54" stroke="var(--background)" strokeWidth="1.6" opacity="0.55" />
         </g>
       )}
       {shape === 'browline' && (
@@ -984,8 +984,8 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           {/* Double-bar top bridge */}
           <line x1="100" y1="21" x2="160" y2="21" stroke={frameDark} strokeWidth="2.4" />
           <path d="M108 32 C122 27, 138 27, 152 32" stroke={metal} strokeWidth="2.4" />
-          <line x1="36" y1="32" x2="58" y2="58" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.65" />
-          <line x1="176" y1="32" x2="198" y2="58" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.65" />
+          <line x1="36" y1="32" x2="58" y2="58" stroke="var(--background)" strokeWidth="1.6" opacity="0.65" />
+          <line x1="176" y1="32" x2="198" y2="58" stroke="var(--background)" strokeWidth="1.6" opacity="0.65" />
         </g>
       )}
       {shape === 'geometric' && (
@@ -995,8 +995,8 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           <path d="M112 36 C124 31, 136 31, 148 36" stroke={metal} strokeWidth="2.8" />
           <circle cx="26" cy="40" r="1.8" fill={metal} />
           <circle cx="234" cy="40" r="1.8" fill={metal} />
-          <line x1="42" y1="24" x2="62" y2="54" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.6" />
-          <line x1="174" y1="24" x2="194" y2="54" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.6" />
+          <line x1="42" y1="24" x2="62" y2="54" stroke="var(--background)" strokeWidth="1.6" opacity="0.6" />
+          <line x1="174" y1="24" x2="194" y2="54" stroke="var(--background)" strokeWidth="1.6" opacity="0.6" />
         </g>
       )}
       {shape === 'square' && (
@@ -1006,8 +1006,8 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           <path d="M108 32 C122 25, 138 25, 152 32" stroke={frameDark} strokeWidth="6" strokeLinecap="round" />
           <circle cx="30" cy="24" r="1.9" fill={metal} />
           <circle cx="230" cy="24" r="1.9" fill={metal} />
-          <line x1="36" y1="26" x2="58" y2="56" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.58" />
-          <line x1="166" y1="26" x2="188" y2="56" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.58" />
+          <line x1="36" y1="26" x2="58" y2="56" stroke="var(--background)" strokeWidth="1.6" opacity="0.58" />
+          <line x1="166" y1="26" x2="188" y2="56" stroke="var(--background)" strokeWidth="1.6" opacity="0.58" />
         </g>
       )}
       {shape === 'oval' && (
@@ -1017,8 +1017,8 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           <path d="M110 40 C122 32, 138 32, 150 40" stroke={metal} strokeWidth="3" strokeLinecap="round" />
           <line x1="14" y1="40" x2="22" y2="40" stroke={frameDark} strokeWidth="3" />
           <line x1="238" y1="40" x2="246" y2="40" stroke={frameDark} strokeWidth="3" />
-          <line x1="40" y1="30" x2="58" y2="54" stroke="#FAF9F6" strokeWidth="1.5" opacity="0.58" />
-          <line x1="168" y1="30" x2="186" y2="54" stroke="#FAF9F6" strokeWidth="1.5" opacity="0.58" />
+          <line x1="40" y1="30" x2="58" y2="54" stroke="var(--background)" strokeWidth="1.5" opacity="0.58" />
+          <line x1="168" y1="30" x2="186" y2="54" stroke="var(--background)" strokeWidth="1.5" opacity="0.58" />
         </g>
       )}
       {shape === 'butterfly' && (
@@ -1028,8 +1028,8 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           <path d="M108 36 C122 29, 138 29, 152 36" stroke={frameDark} strokeWidth="5" />
           <circle cx="26" cy="24" r="2" fill={metal} />
           <circle cx="234" cy="24" r="2" fill={metal} />
-          <line x1="36" y1="28" x2="58" y2="60" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.55" />
-          <line x1="176" y1="28" x2="198" y2="60" stroke="#FAF9F6" strokeWidth="1.6" opacity="0.55" />
+          <line x1="36" y1="28" x2="58" y2="60" stroke="var(--background)" strokeWidth="1.6" opacity="0.55" />
+          <line x1="176" y1="28" x2="198" y2="60" stroke="var(--background)" strokeWidth="1.6" opacity="0.55" />
         </g>
       )}
       {shape === 'oversized' && (
@@ -1039,25 +1039,25 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           <path d="M110 28 C122 20, 138 20, 150 28" stroke={frameDark} strokeWidth="6.5" strokeLinecap="round" />
           <circle cx="26" cy="22" r="2.2" fill={metal} />
           <circle cx="234" cy="22" r="2.2" fill={metal} />
-          <line x1="32" y1="22" x2="62" y2="64" stroke="#FAF9F6" strokeWidth="1.8" opacity="0.55" />
-          <line x1="168" y1="22" x2="198" y2="64" stroke="#FAF9F6" strokeWidth="1.8" opacity="0.55" />
+          <line x1="32" y1="22" x2="62" y2="64" stroke="var(--background)" strokeWidth="1.8" opacity="0.55" />
+          <line x1="168" y1="22" x2="198" y2="64" stroke="var(--background)" strokeWidth="1.8" opacity="0.55" />
         </g>
       )}
       {shape === 'transparent' && (
         <g>
-          <path d="M22 26 C28 12, 98 12, 108 26 C113 50, 98 76, 66 76 C34 76, 18 52, 22 26 Z" fill="rgba(216,199,174,0.22)" stroke="#B99A72" strokeWidth="6" strokeOpacity="0.6" strokeLinejoin="round" />
-          <path d="M238 26 C232 12, 162 12, 152 26 C147 50, 162 76, 194 76 C226 76, 242 52, 238 26 Z" fill="rgba(216,199,174,0.22)" stroke="#B99A72" strokeWidth="6" strokeOpacity="0.6" strokeLinejoin="round" />
-          <path d="M108 32 C122 24, 138 24, 152 32" stroke="#B99A72" strokeWidth="5.2" strokeOpacity="0.65" />
-          <line x1="14" y1="28" x2="22" y2="28" stroke="#242522" strokeWidth="2.5" opacity="0.5" />
-          <line x1="238" y1="28" x2="246" y2="28" stroke="#242522" strokeWidth="2.5" opacity="0.5" />
-          <line x1="36" y1="28" x2="58" y2="58" stroke="#FAF9F6" strokeWidth="1.8" opacity="0.72" />
-          <line x1="166" y1="28" x2="188" y2="58" stroke="#FAF9F6" strokeWidth="1.8" opacity="0.72" />
+          <path d="M22 26 C28 12, 98 12, 108 26 C113 50, 98 76, 66 76 C34 76, 18 52, 22 26 Z" fill="rgba(216,199,174,0.22)" stroke="var(--accent)" strokeWidth="6" strokeOpacity="0.6" strokeLinejoin="round" />
+          <path d="M238 26 C232 12, 162 12, 152 26 C147 50, 162 76, 194 76 C226 76, 242 52, 238 26 Z" fill="rgba(216,199,174,0.22)" stroke="var(--accent)" strokeWidth="6" strokeOpacity="0.6" strokeLinejoin="round" />
+          <path d="M108 32 C122 24, 138 24, 152 32" stroke="var(--accent)" strokeWidth="5.2" strokeOpacity="0.65" />
+          <line x1="14" y1="28" x2="22" y2="28" stroke="var(--text)" strokeWidth="2.5" opacity="0.5" />
+          <line x1="238" y1="28" x2="246" y2="28" stroke="var(--text)" strokeWidth="2.5" opacity="0.5" />
+          <line x1="36" y1="28" x2="58" y2="58" stroke="var(--background)" strokeWidth="1.8" opacity="0.72" />
+          <line x1="166" y1="28" x2="188" y2="58" stroke="var(--background)" strokeWidth="1.8" opacity="0.72" />
         </g>
       )}
       {shape === 'minimalist' && (
         <g>
-          <rect x="24" y="20" width="84" height="52" rx="14" fill="rgba(232,226,216,0.16)" stroke="#B99A72" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
-          <rect x="152" y="20" width="84" height="52" rx="14" fill="rgba(232,226,216,0.16)" stroke="#B99A72" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
+          <rect x="24" y="20" width="84" height="52" rx="14" fill="rgba(232,226,216,0.16)" stroke="var(--accent)" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
+          <rect x="152" y="20" width="84" height="52" rx="14" fill="rgba(232,226,216,0.16)" stroke="var(--accent)" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
           <path d="M108 38 C122 30, 138 30, 152 38" stroke={metal} strokeWidth="2.4" strokeLinecap="round" />
           <ellipse cx="105" cy="48" rx="2.6" ry="5.5" stroke={metal} strokeWidth="1.2" transform="rotate(-14 105 48)" />
           <ellipse cx="155" cy="48" rx="2.6" ry="5.5" stroke={metal} strokeWidth="1.2" transform="rotate(14 155 48)" />
@@ -1067,8 +1067,8 @@ function DetailedFrameElevation({ shape }: { shape: FrameShapeId }) {
           <line x1="236" y1="34" x2="250" y2="34" stroke={metal} strokeWidth="2.2" />
           <circle cx="24" cy="34" r="2.2" fill={frameDark} />
           <circle cx="236" cy="34" r="2.2" fill={frameDark} />
-          <line x1="40" y1="30" x2="58" y2="56" stroke="#FAF9F6" strokeWidth="1.4" opacity="0.7" />
-          <line x1="168" y1="30" x2="186" y2="56" stroke="#FAF9F6" strokeWidth="1.4" opacity="0.7" />
+          <line x1="40" y1="30" x2="58" y2="56" stroke="var(--background)" strokeWidth="1.4" opacity="0.7" />
+          <line x1="168" y1="30" x2="186" y2="56" stroke="var(--background)" strokeWidth="1.4" opacity="0.7" />
         </g>
       )}
     </svg>
@@ -1085,8 +1085,8 @@ export function EyewearStageVisual({
   tilt?: { x: number; y: number };
 }) {
   return (
-    <div className="relative rounded-[20px] bg-[#F3F0EA] overflow-hidden p-7 sm:p-9 space-y-6">
-      <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-[#7A6142]">
+    <div className="relative rounded-[20px] bg-[var(--surface)] overflow-hidden p-7 sm:p-9 space-y-6">
+      <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-[var(--accent-deep)]">
         <span>Front Elevation</span>
         <span>{shape.replace('-', ' ')}</span>
       </div>
@@ -1107,7 +1107,7 @@ export function EyewearStageVisual({
       >
         {/* Subtle horizontal alignment guide behind lenses */}
         <div
-          className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-px bg-[#B99A72]/45"
+          className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-px bg-[var(--accent)]/45"
           aria-hidden="true"
         />
         <div className="relative z-10 w-full max-w-[310px] drop-shadow-[0_14px_20px_rgba(36,37,34,0.1)]">
@@ -1117,25 +1117,25 @@ export function EyewearStageVisual({
 
       {/* Side-profile temple architectural drawing */}
       <div className="pt-4 flex flex-col gap-2.5">
-        <div className="flex items-center justify-between text-[11.5px] text-[#5B5C57]">
+        <div className="flex items-center justify-between text-[11.5px] text-[var(--text-muted)]">
           <span>Temple profile &amp; hinge line</span>
-          <span className="font-medium text-[#242522]">{label}</span>
+          <span className="font-medium text-[var(--text)]">{label}</span>
         </div>
         <svg viewBox="0 0 280 54" fill="none" className="w-full h-12" aria-hidden="true">
-          <line x1="10" y1="46" x2="270" y2="46" stroke="#DFD8CC" strokeWidth="1.2" />
+          <line x1="10" y1="46" x2="270" y2="46" stroke="var(--border)" strokeWidth="1.2" />
           <path
             d={
               shape === 'browline' || shape === 'rectangular'
                 ? 'M18 10 L32 10 L32 37 L18 37 Z M32 16 L220 15 Q242 15 256 36'
                 : 'M20 12 L28 12 L28 37 L20 37 Z M28 18 L222 15 Q244 15 258 37'
             }
-            stroke="#242522"
+            stroke="var(--text)"
             strokeWidth={shape === 'rectangular' || shape === 'cat-eye' ? '3.1' : '2.2'}
             strokeLinecap="round"
             fill="none"
           />
-          <rect x="29" y="13" width="14" height="6.5" rx="1" fill="#B99A72" />
-          <circle cx="256" cy="36" r="2.8" fill="#B99A72" />
+          <rect x="29" y="13" width="14" height="6.5" rx="1" fill="var(--accent)" />
+          <circle cx="256" cy="36" r="2.8" fill="var(--accent)" />
         </svg>
       </div>
     </div>
@@ -1204,8 +1204,8 @@ export function BeardMiniVisual({
   active?: boolean;
 }) {
   const g = getBeardGeometry(beardId);
-  const ink = active ? '#FAF9F6' : '#242522';
-  const accent = '#B99A72';
+  const ink = active ? 'var(--background)' : 'var(--text)';
+  const accent = 'var(--accent)';
   const pid = `bmini-${beardId}-${active ? 'a' : 'i'}`;
 
   return (
@@ -1234,8 +1234,8 @@ export function BeardStageVisual({
   const pid = `beard-stage-hatch-${beardId}`;
 
   return (
-    <div className="relative rounded-[20px] bg-[#F3F0EA] overflow-hidden p-7 sm:p-9 space-y-4">
-      <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-[#7A6142]">
+    <div className="relative rounded-[20px] bg-[var(--surface)] overflow-hidden p-7 sm:p-9 space-y-4">
+      <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-[var(--accent-deep)]">
         <span>Grooming Contour Plate</span>
         <span>{label}</span>
       </div>
@@ -1252,41 +1252,41 @@ export function BeardStageVisual({
       >
         <defs>
           <pattern id={pid} width={g.spacing} height={g.spacing} patternTransform="rotate(-32)" patternUnits="userSpaceOnUse">
-            <line x1="0" y1="0" x2="0" y2={g.spacing} stroke="#242522" strokeWidth="1.05" opacity={g.density} />
+            <line x1="0" y1="0" x2="0" y2={g.spacing} stroke="var(--text)" strokeWidth="1.05" opacity={g.density} />
           </pattern>
         </defs>
 
         {/* Neck & collar contour */}
-        <path d="M132 216 L128 256 L192 256 L188 216 Z" fill="#EAE5DC" />
+        <path d="M132 216 L128 256 L192 256 L188 216 Z" fill="var(--surface-strong)" />
 
         {/* Lower-face classical head profile */}
         <path
           d="M160 56 C198 56, 222 86, 220 132 C218 186, 192 224, 160 228 C128 224, 102 186, 100 132 C98 86, 122 56, 160 56 Z"
-          fill="#FAF9F6"
-          stroke="#242522"
+          fill="var(--background)"
+          stroke="var(--text)"
           strokeWidth="1.3"
         />
 
         {/* Subtle upper brow / nose structure */}
-        <g stroke="#242522" strokeLinecap="round" opacity="0.52">
+        <g stroke="var(--text)" strokeLinecap="round" opacity="0.52">
           <path d="M120 96 Q134 89 148 94 M172 94 Q186 89 200 96" strokeWidth="1.2" />
           <path d="M160 112 L156 146 Q160 150 164 146" strokeWidth="1.05" fill="none" />
         </g>
 
         {/* Fine-line engraved beard density */}
         <path d={g.beardPath} fill={`url(#${pid})`} />
-        <path d={g.beardPath} stroke="#242522" strokeWidth="0.7" opacity="0.35" fill="none" />
+        <path d={g.beardPath} stroke="var(--text)" strokeWidth="0.7" opacity="0.35" fill="none" />
 
         {/* Mustache texture */}
-        <path d={g.mustachePath} fill="#242522" opacity={Math.min(0.85, g.density + 0.1)} />
+        <path d={g.mustachePath} fill="var(--text)" opacity={Math.min(0.85, g.density + 0.1)} />
 
         {/* Subtle lip parting */}
-        <path d="M142 174 Q160 180 178 174" stroke="#FAF9F6" strokeWidth="2.4" strokeLinecap="round" />
-        <path d="M142 174 Q160 180 178 174" stroke="#242522" strokeWidth="1" strokeLinecap="round" opacity="0.7" />
+        <path d="M142 174 Q160 180 178 174" stroke="var(--background)" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M142 174 Q160 180 178 174" stroke="var(--text)" strokeWidth="1" strokeLinecap="round" opacity="0.7" />
 
         {/* Champagne bronze trim line */}
-        <path d={g.trimGuide} stroke="#B99A72" strokeWidth="1.65" strokeDasharray="4 3.5" fill="none" />
-        <text x="160" y="252" textAnchor="middle" fontSize="8" letterSpacing="0.14em" fill="#7A6142">
+        <path d={g.trimGuide} stroke="var(--accent)" strokeWidth="1.65" strokeDasharray="4 3.5" fill="none" />
+        <text x="160" y="252" textAnchor="middle" fontSize="8" letterSpacing="0.14em" fill="var(--accent-deep)">
           TRIM LINE
         </text>
       </motion.svg>
@@ -1337,7 +1337,7 @@ export function PrivacyDiagramVisual({ activeIndex }: { activeIndex: number }) {
   return (
     <div className="space-y-6">
       {/* Studio still-life photograph */}
-      <div className="relative aspect-[16/10] rounded-[20px] overflow-hidden bg-[#F3F0EA]">
+      <div className="relative aspect-[16/10] rounded-[20px] overflow-hidden bg-[var(--surface)]">
         <img
           src={EDITORIAL_PLATES.privacyStill.src}
           alt={EDITORIAL_PLATES.privacyStill.alt}
@@ -1351,17 +1351,17 @@ export function PrivacyDiagramVisual({ activeIndex }: { activeIndex: number }) {
               'linear-gradient(180deg, rgba(36,37,34,0) 55%, rgba(36,37,34,0.48) 100%)',
           }}
         />
-        <div className="absolute bottom-5 left-6 right-6 flex items-baseline justify-between gap-4 text-[#FAF9F6]">
+        <div className="absolute bottom-5 left-6 right-6 flex items-baseline justify-between gap-4 text-[var(--background)]">
           <p className="font-serif text-[24px] leading-none">{current.title}</p>
-          <span className="text-[11.5px] text-[#FAF9F6]/85 hidden sm:inline">
+          <span className="text-[11.5px] text-[var(--background)]/85 hidden sm:inline">
             {current.boundary}
           </span>
         </div>
       </div>
 
       {/* Synchronized live architectural flow schematic */}
-      <div className="rounded-[20px] bg-[#F3F0EA] p-6 sm:p-7 space-y-5">
-        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-[#7A6142]">
+      <div className="rounded-[20px] bg-[var(--surface)] p-6 sm:p-7 space-y-5">
+        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.14em] text-[var(--accent-deep)]">
           <span>Principle 0{activeIndex + 1} Architecture</span>
           <span>Live diagram</span>
         </div>
@@ -1378,13 +1378,13 @@ export function PrivacyDiagramVisual({ activeIndex }: { activeIndex: number }) {
               <div
                 className={`rounded-xl p-4 space-y-1 transition-colors flex flex-col justify-between ${
                   i === 1
-                    ? 'bg-[#242522] text-[#FAF9F6]'
-                    : 'bg-[#FAF9F6] text-[#242522]'
+                    ? 'bg-[var(--text)] text-[var(--background)]'
+                    : 'bg-[var(--background)] text-[var(--text)]'
                 }`}
               >
                 <span
                   className={`text-[10.5px] tabular-nums font-semibold ${
-                    i === 1 ? 'text-[#B99A72]' : 'text-[#7A6142]'
+                    i === 1 ? 'text-[var(--accent)]' : 'text-[var(--accent-deep)]'
                   }`}
                 >
                   0{i + 1}
@@ -1392,7 +1392,7 @@ export function PrivacyDiagramVisual({ activeIndex }: { activeIndex: number }) {
                 <p className="text-[14px] font-semibold leading-snug">{node.label}</p>
                 <p
                   className={`text-[12px] leading-snug ${
-                    i === 1 ? 'text-[#FAF9F6]/72' : 'text-[#6C6D67]'
+                    i === 1 ? 'text-[var(--background)]/72' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {node.state}
@@ -1401,7 +1401,7 @@ export function PrivacyDiagramVisual({ activeIndex }: { activeIndex: number }) {
               {i < current.nodes.length - 1 && (
                 <div
                   aria-hidden="true"
-                  className="hidden sm:flex items-center justify-center text-[#B99A72] text-[15px] font-medium px-0.5 select-none"
+                  className="hidden sm:flex items-center justify-center text-[var(--accent)] text-[15px] font-medium px-0.5 select-none"
                 >
                   →
                 </div>
@@ -1439,7 +1439,7 @@ export function ConversionStageVisual({
         });
       }}
       onPointerLeave={() => setPointer({ x: 0, y: 0 })}
-      className="relative rounded-[20px] bg-[#2D2E2A] p-7 sm:p-9 space-y-6"
+      className="relative rounded-[20px] bg-[var(--surface)] p-7 sm:p-9 space-y-6"
     >
       <div className="flex flex-col sm:flex-row items-center gap-6">
         <motion.div
@@ -1456,13 +1456,13 @@ export function ConversionStageVisual({
         </motion.div>
 
         <div className="space-y-3 text-center sm:text-left flex-1 min-w-0">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-[#B99A72] tabular-nums">
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--accent)] tabular-nums">
             Silhouette {activeProfile.index} · {activeProfile.proportions.lengthToWidth}
           </p>
-          <h3 className="font-serif text-[32px] leading-none text-[#FAF9F6]">
+          <h3 className="font-serif text-[32px] leading-none text-[var(--background)]">
             {activeProfile.name}
           </h3>
-          <p className="text-[13.5px] leading-[1.6] text-[#FAF9F6]/76">
+          <p className="text-[13.5px] leading-[1.6] text-[var(--background)]/76">
             {activeProfile.stylingGoal}
           </p>
         </div>
@@ -1484,8 +1484,8 @@ export function ConversionStageVisual({
               onClick={() => onSelectShape(shape.id)}
               className={`py-2 px-2 rounded-full text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-[#B99A72] text-[#242522]'
-                  : 'bg-[#242522] text-[#FAF9F6]/80 hover:text-[#FAF9F6]'
+                  ? 'bg-[var(--accent)] text-[var(--text)]'
+                  : 'bg-[var(--text)] text-[var(--background)]/80 hover:text-[var(--background)]'
               }`}
             >
               {shape.name}

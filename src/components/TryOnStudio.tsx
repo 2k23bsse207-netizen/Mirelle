@@ -23,6 +23,7 @@ import { FrameSilhouette } from '@/components/FaceShapeDiagram';
 import { CaliperRule, ContourProfileMark, ViewportBrackets } from '@/components/FacialGeometryArtwork';
 import { ImageValidationAlert } from '@/components/ImageValidationAlert';
 import { BeardMiniVisual, HairstyleSilhouetteVisual } from '@/components/InteractiveVisuals';
+import { SectionBackdrop } from '@/components/SectionBackdrop';
 import { usePortrait } from '@/context/PortraitContext';
 import { FACE_SHAPE_MAP } from '@/data/faceShapes';
 import {
@@ -84,7 +85,7 @@ function CleanShavenMark({ active }: { active?: boolean }) {
   return (
     <div
       className={`w-[58px] h-[58px] rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
-        active ? 'bg-[#FAF9F6]/12' : 'bg-[#FAF9F6]'
+        active ? 'bg-[var(--background)]/12' : 'bg-[var(--background)]'
       }`}
     >
       <svg
@@ -95,12 +96,12 @@ function CleanShavenMark({ active }: { active?: boolean }) {
       >
         <path
           d="M14 17c0-6.2 4.5-10 10-10s10 3.8 10 10v8c0 6.8-4.5 13.5-10 15.2C18.5 38.5 14 31.8 14 25v-8z"
-          stroke={active ? '#E4CFAF' : '#242522'}
+          stroke={active ? 'var(--accent)' : 'var(--text)'}
           strokeWidth="1.4"
         />
         <path
           d="M19 30.5c1.5 2 3.2 3 5 3s3.5-1 5-3"
-          stroke={active ? '#B99A72' : '#7A6142'}
+          stroke={active ? 'var(--accent)' : 'var(--accent-deep)'}
           strokeWidth="1.2"
           strokeLinecap="round"
         />
@@ -187,7 +188,8 @@ export function TryOnStudio({
   initialStyleId,
 }: TryOnStudioProps) {
   const { uploadedPhoto, setUploadedPhoto, stylingPlan } = usePortrait();
-  const hasRealAnalysis = Boolean(uploadedPhoto?.analysis);
+  const analysisShape = uploadedPhoto?.analysis?.primaryShape ?? null;
+  const hasRealAnalysis = Boolean(analysisShape);
 
   const [category, setCategory] = useState<TryOnCategory>(initialCategory);
 
@@ -484,7 +486,9 @@ export function TryOnStudio({
 
       const framingHints: TryOnFramingHints | undefined = uploadedPhoto.analysis
         ? {
-            faceShape: uploadedPhoto.analysis.primaryShape,
+            ...(uploadedPhoto.analysis.primaryShape
+              ? { faceShape: uploadedPhoto.analysis.primaryShape }
+              : {}),
             faceHeightToWidthRatio:
               uploadedPhoto.analysis.measurements.faceHeightToWidthRatio,
             rollDeg: uploadedPhoto.analysis.pose.rollDeg,
@@ -579,25 +583,26 @@ export function TryOnStudio({
       : 'png';
 
   return (
-    <div className="bg-[#FAF9F6]">
+    <div className="bg-[var(--background)]">
       {/* Top editorial band */}
-      <section className="bg-[#F3F0EA]">
-        <div className="mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-12">
+      <section className="relative overflow-hidden bg-[var(--surface)]">
+        <SectionBackdrop variant="banner" />
+        <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-8 space-y-4">
-              <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[#7A6142]">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
                 Virtual Try-On Studio
               </p>
-              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[#242522]">
+              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[var(--text)]">
                 Preview new looks on{' '}
-                <em className="italic text-[#B99A72]">your own portrait</em>.
+                <em className="italic text-[var(--accent)]">your own portrait</em>.
               </h1>
             </div>
             <div className="lg:col-span-4 space-y-3">
-              <CaliperRule color="#B99A72" className="w-40 h-3" />
-              <p className="text-[14.5px] leading-relaxed text-[#565752]">
-                {hasRealAnalysis
-                  ? `Connected to your ${FACE_SHAPE_MAP[uploadedPhoto!.analysis!.primaryShape].name} proportion brief (${uploadedPhoto!.analysis!.measurements.faceHeightToWidthRatio} H÷W). Styles below are ranked directly from your measurements.`
+              <CaliperRule color="var(--accent)" className="w-40 h-3" />
+              <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
+                {hasRealAnalysis && analysisShape
+                  ? `Connected to your ${FACE_SHAPE_MAP[analysisShape].name} proportion brief (${uploadedPhoto!.analysis!.measurements.faceHeightToWidthRatio} H÷W). Styles below are ranked directly from your measurements.`
                   : 'Try recommended hairstyles, optical frames, and beard contours with identity-preserving edits. Previews run only after your explicit consent.'}
               </p>
             </div>
@@ -622,13 +627,13 @@ export function TryOnStudio({
               key={step.num}
               className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2 ${
                 step.done
-                  ? 'border-[#B99A72]/50 bg-[#F3F0EA] text-[#242522]'
-                  : 'border-[#E5DFD5] bg-white text-[#6C6D67]'
+                  ? 'border-[var(--accent)]/50 bg-[var(--surface)] text-[var(--text)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
               }`}
             >
               <span
                 className={`w-5 h-5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center shrink-0 tabular-nums ${
-                  step.done ? 'bg-[#242522] text-[#E4CFAF]' : 'bg-[#EAE5DC] text-[#6C6D67]'
+                  step.done ? 'bg-[var(--text)] text-[var(--accent)]' : 'bg-[var(--surface-strong)] text-[var(--text-muted)]'
                 }`}
               >
                 {step.num}
@@ -642,20 +647,20 @@ export function TryOnStudio({
         {!statusLoading && providerStatus && !providerStatus.configured && (
           <div
             role="status"
-            className="rounded-2xl bg-[#242522] text-[#FAF9F6] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             <div className="space-y-1">
-              <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[#B99A72] flex items-center gap-1.5">
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)] flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 Live Editing Unavailable
               </p>
-              <p className="text-[13.5px] text-[#FAF9F6]/82 leading-relaxed">
+              <p className="text-[13.5px] text-[var(--background)]/82 leading-relaxed">
                 {providerStatus.reason ??
                   'No server-side image-editing credentials are active right now.'}{' '}
                 You can still browse styles and customize options, and Mirelle will never show fake previews.
               </p>
             </div>
-            <span className="text-[12px] text-[#E4CFAF] whitespace-nowrap shrink-0">
+            <span className="text-[12px] text-[var(--accent)] whitespace-nowrap shrink-0">
               Preview service offline
             </span>
           </div>
@@ -673,7 +678,7 @@ export function TryOnStudio({
                 afterLabel={activePreview.styleName}
               />
             ) : (
-              <div className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[#F3F0EA] flex items-center justify-center shadow-[0_18px_40px_-28px_rgba(36,37,34,0.2)]">
+              <div className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[var(--surface)] flex items-center justify-center shadow-[0_18px_40px_-28px_rgba(36,37,34,0.2)]">
                 <ViewportBrackets
                   color={uploadedPhoto ? 'rgba(250, 249, 246, 0.72)' : 'rgba(185, 154, 114, 0.55)'}
                   size={18}
@@ -687,27 +692,27 @@ export function TryOnStudio({
                       alt="Uploaded portrait ready for virtual try-on preview"
                       className="w-full h-full object-cover"
                     />
-                    <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[#242522]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FAF9F6]">
+                    <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[var(--text)]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--background)]">
                       Original Portrait
                     </span>
                     {generating && (
-                      <div className="absolute inset-0 bg-[#242522]/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-4 text-[#FAF9F6] p-6 text-center">
-                        <Loader2 className="w-8 h-8 text-[#E4CFAF] animate-spin" />
+                      <div className="absolute inset-0 bg-[var(--text)]/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-4 text-[var(--background)] p-6 text-center">
+                        <Loader2 className="w-8 h-8 text-[var(--accent)] animate-spin" />
                         <div className="space-y-1">
                           <p className="font-serif text-[26px] leading-tight">
                             Crafting preview
                           </p>
-                          <p className="text-[13px] text-[#FAF9F6]/78">
+                          <p className="text-[13px] text-[var(--background)]/78">
                             Applying {activePreset.name} while preserving facial identity…
                           </p>
-                          <p className="text-[12px] text-[#E4CFAF] tabular-nums pt-1">
+                          <p className="text-[12px] text-[var(--accent)] tabular-nums pt-1">
                             {elapsedSec}s elapsed
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={handleCancelGeneration}
-                          className="px-4 py-2 rounded-full bg-[#FAF9F6]/16 hover:bg-[#FAF9F6]/24 text-[12.5px] font-medium text-[#FAF9F6] transition-colors cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-[var(--background)]/16 hover:bg-[var(--background)]/24 text-[12.5px] font-medium text-[var(--background)] transition-colors cursor-pointer"
                         >
                           Cancel request
                         </button>
@@ -716,12 +721,12 @@ export function TryOnStudio({
                   </>
                 ) : (
                   <div className="p-8 sm:p-10 text-center space-y-5 flex flex-col items-center max-w-[340px]">
-                    <ContourProfileMark stroke="#B99A72" className="w-24 h-32" />
+                    <ContourProfileMark stroke="var(--accent)" className="w-24 h-32" />
                     <div className="space-y-2">
-                      <p className="font-serif text-[28px] leading-tight text-[#242522]">
+                      <p className="font-serif text-[28px] leading-tight text-[var(--text)]">
                         Bring your portrait
                       </p>
-                      <p className="text-[13.5px] leading-relaxed text-[#565752]">
+                      <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
                         Upload a clear, well-lit front-facing photo (JPEG, PNG, or WebP, max 8 MB), or analyze one first in the Detector Studio.
                       </p>
                     </div>
@@ -736,7 +741,7 @@ export function TryOnStudio({
                       </button>
                       <Link
                         href="/detector"
-                        className="inline-flex items-center justify-center rounded-full bg-[#FAF9F6] border border-[#DDD5C7] hover:bg-[#EAE5DC] text-[#242522] font-medium px-5 py-3 text-[13px] transition-colors whitespace-nowrap"
+                        className="inline-flex items-center justify-center rounded-full bg-[var(--background)] border border-[var(--border)] hover:bg-[var(--surface-strong)] text-[var(--text)] font-medium px-5 py-3 text-[13px] transition-colors whitespace-nowrap"
                       >
                         Analyze first
                       </Link>
@@ -766,31 +771,43 @@ export function TryOnStudio({
 
             {/* Portrait actions & metadata */}
             {uploadedPhoto && (
-              <div className="rounded-2xl bg-[#F3F0EA] p-4 space-y-3 text-[12.5px]">
+              <div className="rounded-2xl bg-[var(--surface)] p-4 space-y-3 text-[12.5px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-[#242522] flex items-center gap-1.5 min-w-0 truncate">
-                    <Lock className="w-3.5 h-3.5 text-[#7A6142] shrink-0" />
+                  <span className="font-medium text-[var(--text)] flex items-center gap-1.5 min-w-0 truncate">
+                    <Lock className="w-3.5 h-3.5 text-[var(--accent-deep)] shrink-0" />
                     <span className="truncate">{uploadedPhoto.fileName}</span>
                   </span>
-                  <span className="text-[#6C6D67] tabular-nums shrink-0">
+                  <span className="text-[var(--text-muted)] tabular-nums shrink-0">
                     {uploadedPhoto.width} × {uploadedPhoto.height}
                   </span>
                 </div>
 
-                {uploadedPhoto.analysis ? (
-                  <p className="text-[#565752]">
+                {analysisShape && uploadedPhoto.analysis ? (
+                  <p className="text-[var(--text-secondary)]">
                     Using your{' '}
-                    <span className="font-medium text-[#242522]">
-                      {FACE_SHAPE_MAP[uploadedPhoto.analysis.primaryShape].name}
+                    <span className="font-medium text-[var(--text)]">
+                      {FACE_SHAPE_MAP[analysisShape].name}
                     </span>{' '}
                     analysis to rank styles automatically.
                   </p>
+                ) : uploadedPhoto.analysis ? (
+                  <p className="text-[var(--text-secondary)]">
+                    Measurements were too limited to assign a shape, so styles remain in
+                    general editorial order.{' '}
+                    <Link
+                      href="/detector"
+                      className="text-[var(--accent-deep)] hover:text-[var(--text)] underline underline-offset-2"
+                    >
+                      Try another portrait
+                    </Link>{' '}
+                    for shape-specific ranking.
+                  </p>
                 ) : (
-                  <p className="text-[#565752]">
+                  <p className="text-[var(--text-secondary)]">
                     No proportion brief attached yet.{' '}
                     <Link
                       href="/detector"
-                      className="text-[#7A6142] hover:text-[#242522] underline underline-offset-2"
+                      className="text-[var(--accent-deep)] hover:text-[var(--text)] underline underline-offset-2"
                     >
                       Run on-device detection
                     </Link>{' '}
@@ -802,7 +819,7 @@ export function TryOnStudio({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3.5 py-1.5 rounded-full bg-[#FAF9F6] hover:bg-[#EAE5DC] text-[#242522] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-full bg-[var(--background)] hover:bg-[var(--surface-strong)] text-[var(--text)] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <RefreshCw className="w-3 h-3" />
                     Replace photo
@@ -810,7 +827,7 @@ export function TryOnStudio({
                   <button
                     type="button"
                     onClick={handleClearPhoto}
-                    className="px-3.5 py-1.5 rounded-full bg-[#FAF9F6] hover:bg-[#EAE5DC] text-[#565752] hover:text-[#242522] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-full bg-[var(--background)] hover:bg-[var(--surface-strong)] text-[var(--text-secondary)] hover:text-[var(--text)] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                     Clear
@@ -819,7 +836,7 @@ export function TryOnStudio({
                     <a
                       href={activePreview.imageDataUrl}
                       download={`mirelle-tryon-${activePreview.styleId}.${downloadExt}`}
-                      className="px-4 py-1.5 rounded-full bg-[#242522] text-[#FAF9F6] hover:bg-[#383A35] font-medium inline-flex items-center gap-1.5 transition-colors ml-auto"
+                      className="px-4 py-1.5 rounded-full bg-[var(--text)] text-[var(--background)] hover:bg-[var(--text)] font-medium inline-flex items-center gap-1.5 transition-colors ml-auto"
                     >
                       <Download className="w-3 h-3" />
                       Download preview
@@ -833,10 +850,10 @@ export function TryOnStudio({
             {previews.length > 0 && (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-[12px]">
-                  <span className="font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                  <span className="font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                     Session previews ({previews.length})
                   </span>
-                  <span className="text-[#6C6D67]">Cleared on reload</span>
+                  <span className="text-[var(--text-muted)]">Cleared on reload</span>
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
                   {previews.map((item) => {
@@ -848,8 +865,8 @@ export function TryOnStudio({
                         onClick={() => setActivePreviewId(item.id)}
                         className={`group rounded-2xl overflow-hidden text-left transition-all cursor-pointer ${
                           isSelected
-                            ? 'ring-2 ring-[#242522] bg-[#242522] text-[#FAF9F6]'
-                            : 'bg-[#F3F0EA] text-[#242522] hover:bg-[#EAE5DC]'
+                            ? 'ring-2 ring-[var(--text)] bg-[var(--text)] text-[var(--background)]'
+                            : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
                         }`}
                       >
                         <div className="aspect-[4/4.5] overflow-hidden">
@@ -876,7 +893,7 @@ export function TryOnStudio({
             {/* Category Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div
-                className="inline-flex items-center gap-1 rounded-full bg-[#F3F0EA] p-1.5"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] p-1.5"
                 role="tablist"
                 aria-label="Virtual try-on category"
               >
@@ -896,14 +913,14 @@ export function TryOnStudio({
                       aria-selected={active}
                       onClick={() => handleCategoryChange(tab.id)}
                       className={`relative px-4 sm:px-5 py-2 rounded-full text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                        active ? 'text-[#FAF9F6]' : 'text-[#565752] hover:text-[#242522]'
+                        active ? 'text-[var(--background)]' : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="tryOnCategoryPill"
                           transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                          className="absolute inset-0 rounded-full bg-[#242522]"
+                          className="absolute inset-0 rounded-full bg-[var(--text)]"
                         />
                       )}
                       <span className="relative z-10">{tab.label}</span>
@@ -912,7 +929,7 @@ export function TryOnStudio({
                 })}
               </div>
 
-              <p className="text-[12.5px] text-[#6C6D67]">
+              <p className="text-[12.5px] text-[var(--text-muted)]">
                 {hasRealAnalysis
                   ? 'Sorted by your proportion fit'
                   : 'Sorted by Mirelle editorial defaults'}
@@ -921,7 +938,7 @@ export function TryOnStudio({
 
             {/* Style selector grid */}
             <div className="space-y-3">
-              <h2 className="font-serif text-[26px] leading-tight text-[#242522]">
+              <h2 className="font-serif text-[26px] leading-tight text-[var(--text)]">
                 Choose a{' '}
                 {category === 'hairstyle'
                   ? 'hair silhouette'
@@ -945,25 +962,25 @@ export function TryOnStudio({
                       aria-pressed={selected}
                       className={`text-left rounded-[22px] p-4 transition-all duration-200 cursor-pointer flex items-center gap-3.5 ${
                         selected
-                          ? 'bg-[#242522] text-[#FAF9F6] shadow-[0_14px_30px_-18px_rgba(36,37,34,0.38)]'
-                          : 'bg-[#F3F0EA] text-[#242522] hover:bg-[#EAE5DC]'
+                          ? 'bg-[var(--text)] text-[var(--background)] shadow-[0_14px_30px_-18px_rgba(36,37,34,0.38)]'
+                          : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
                       }`}
                     >
                       {/* Category-matched visual thumbnail */}
                       {category === 'hairstyle' && (
-                        <div className="w-[62px] shrink-0 rounded-xl overflow-hidden bg-[#FAF9F6]">
+                        <div className="w-[62px] shrink-0 rounded-xl overflow-hidden bg-[var(--background)]">
                           <HairstyleSilhouetteVisual styleId={preset.id} compact active={selected} />
                         </div>
                       )}
                       {category === 'eyewear' && (
                         <div
                           className={`w-[72px] h-[54px] shrink-0 rounded-xl flex items-center justify-center px-2 ${
-                            selected ? 'bg-[#FAF9F6]/12' : 'bg-[#FAF9F6]'
+                            selected ? 'bg-[var(--background)]/12' : 'bg-[var(--background)]'
                           }`}
                         >
                           <FrameSilhouette
                             shape={preset.metaLabel.replace(' ', '-') as never}
-                            color={selected ? '#E4CFAF' : '#242522'}
+                            color={selected ? 'var(--accent)' : 'var(--text)'}
                             className="w-full h-7"
                           />
                         </div>
@@ -981,7 +998,7 @@ export function TryOnStudio({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className={`text-[10.5px] font-semibold uppercase tracking-[0.12em] ${
-                              selected ? 'text-[#B99A72]' : 'text-[#7A6142]'
+                              selected ? 'text-[var(--accent)]' : 'text-[var(--accent-deep)]'
                             }`}
                           >
                             {preset.metaLabel}
@@ -990,10 +1007,10 @@ export function TryOnStudio({
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums ${
                                 selected
-                                  ? 'bg-[#FAF9F6]/14 text-[#E4CFAF]'
+                                  ? 'bg-[var(--background)]/14 text-[var(--accent)]'
                                   : isTopPick
-                                    ? 'bg-[#242522] text-[#E4CFAF]'
-                                    : 'bg-[#FAF9F6] text-[#565752]'
+                                    ? 'bg-[var(--text)] text-[var(--accent)]'
+                                    : 'bg-[var(--background)] text-[var(--text-secondary)]'
                               }`}
                             >
                               {isTopPick ? `Recommended · ${rec.score}` : `Fit ${rec.score}`}
@@ -1005,7 +1022,7 @@ export function TryOnStudio({
                         </p>
                         <p
                           className={`text-[12px] leading-snug line-clamp-2 ${
-                            selected ? 'text-[#FAF9F6]/75' : 'text-[#565752]'
+                            selected ? 'text-[var(--background)]/75' : 'text-[var(--text-secondary)]'
                           }`}
                         >
                           {rec?.whyItSuits ?? preset.description}
@@ -1036,7 +1053,7 @@ export function TryOnStudio({
               {category === 'hairstyle' && (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       Fringe / Bangs
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1047,8 +1064,8 @@ export function TryOnStudio({
                           onClick={() => setFringe(opt.id)}
                           className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer ${
                             fringe === opt.id
-                              ? 'bg-[#242522] text-[#FAF9F6]'
-                              : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                              ? 'bg-[var(--text)] text-[var(--background)]'
+                              : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                           }`}
                         >
                           {opt.label}
@@ -1058,7 +1075,7 @@ export function TryOnStudio({
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       Parting
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1069,8 +1086,8 @@ export function TryOnStudio({
                           onClick={() => setParting(opt.id)}
                           className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer ${
                             parting === opt.id
-                              ? 'bg-[#242522] text-[#FAF9F6]'
-                              : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                              ? 'bg-[var(--text)] text-[var(--background)]'
+                              : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                           }`}
                         >
                           {opt.label}
@@ -1080,7 +1097,7 @@ export function TryOnStudio({
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       Hair Texture
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1091,8 +1108,8 @@ export function TryOnStudio({
                           onClick={() => setHairTexture(opt.id)}
                           className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer ${
                             hairTexture === opt.id
-                              ? 'bg-[#242522] text-[#FAF9F6]'
-                              : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                              ? 'bg-[var(--text)] text-[var(--background)]'
+                              : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                           }`}
                         >
                           {opt.label}
@@ -1106,7 +1123,7 @@ export function TryOnStudio({
               {category === 'eyewear' && (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       Frame Proportion / Width
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1117,8 +1134,8 @@ export function TryOnStudio({
                           onClick={() => setFrameWidth(opt.id)}
                           className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer ${
                             frameWidth === opt.id
-                              ? 'bg-[#242522] text-[#FAF9F6]'
-                              : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                              ? 'bg-[var(--text)] text-[var(--background)]'
+                              : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                           }`}
                         >
                           {opt.label}
@@ -1128,7 +1145,7 @@ export function TryOnStudio({
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       Frame Finish
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1139,12 +1156,12 @@ export function TryOnStudio({
                           onClick={() => setFrameFinish(opt.id)}
                           className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
                             frameFinish === opt.id
-                              ? 'bg-[#242522] text-[#FAF9F6]'
-                              : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                              ? 'bg-[var(--text)] text-[var(--background)]'
+                              : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                           }`}
                         >
                           <span
-                            className="w-3 h-3 rounded-full border border-[#242522]/20 shrink-0"
+                            className="w-3 h-3 rounded-full border border-[var(--text)]/20 shrink-0"
                             style={{ backgroundColor: opt.swatch }}
                             aria-hidden="true"
                           />
@@ -1159,7 +1176,7 @@ export function TryOnStudio({
               {category === 'beard' && (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       Coverage Density
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1170,8 +1187,8 @@ export function TryOnStudio({
                           onClick={() => setBeardDensity(opt.id)}
                           className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer ${
                             beardDensity === opt.id
-                              ? 'bg-[#242522] text-[#FAF9F6]'
-                              : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                              ? 'bg-[var(--text)] text-[var(--background)]'
+                              : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                           }`}
                         >
                           {opt.label}
@@ -1181,7 +1198,7 @@ export function TryOnStudio({
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       Cheek &amp; Neckline Edge
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -1192,8 +1209,8 @@ export function TryOnStudio({
                           onClick={() => setNeckline(opt.id)}
                           className={`px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer ${
                             neckline === opt.id
-                              ? 'bg-[#242522] text-[#FAF9F6]'
-                              : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                              ? 'bg-[var(--text)] text-[var(--background)]'
+                              : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                           }`}
                         >
                           {opt.label}
@@ -1207,14 +1224,14 @@ export function TryOnStudio({
             </Disclosure>
 
             {/* Consent + Generate Card */}
-            <div className="rounded-[24px] bg-[#242522] text-[#FAF9F6] p-6 space-y-5">
+            <div className="rounded-[24px] bg-[var(--text)] text-[var(--background)] p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                <span className="font-semibold uppercase tracking-[0.15em] text-[#B99A72] flex items-center gap-1.5">
+                <span className="font-semibold uppercase tracking-[0.15em] text-[var(--accent)] flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Privacy &amp; One-Time Processing
                 </span>
                 {providerStatus && (
-                  <span className="text-[#FAF9F6]/68">
+                  <span className="text-[var(--background)]/68">
                     {providerStatus.configured
                       ? `${providerStatus.provider} · ${providerStatus.estimatedCostUsd}`
                       : 'Provider unconfigured'}
@@ -1222,7 +1239,7 @@ export function TryOnStudio({
                 )}
               </div>
 
-              <label className="flex items-start gap-3 cursor-pointer text-[13.5px] leading-relaxed text-[#FAF9F6]/86">
+              <label className="flex items-start gap-3 cursor-pointer text-[13.5px] leading-relaxed text-[var(--background)]/86">
                 <input
                   type="checkbox"
                   checked={consentChecked}
@@ -1230,11 +1247,11 @@ export function TryOnStudio({
                     setConsentChecked(e.target.checked);
                     if (e.target.checked) setGenError(null);
                   }}
-                  className="mt-1 w-4 h-4 accent-[#B99A72] cursor-pointer shrink-0"
+                  className="mt-1 w-4 h-4 accent-[var(--accent)] cursor-pointer shrink-0"
                 />
                 <span>
                   I agree to send this photo once to{' '}
-                  <strong className="text-[#FAF9F6]">
+                  <strong className="text-[var(--background)]">
                     {providerStatus?.provider ?? 'the preview service'}
                   </strong>{' '}
                   to preview <em>{activePreset.name}</em>. Your photo and preview are never stored.
@@ -1247,25 +1264,25 @@ export function TryOnStudio({
                 className="rounded-xl overflow-hidden"
                 contentClassName="p-4"
               >
-                <p className="text-[12.5px] leading-relaxed text-[#FAF9F6]/78">
-                  Requests are sent statelessly (<code className="text-[12px] text-[#E4CFAF]">store: false</code>) with no server-side image storage. Previews stay solely in your current browser tab memory and disappear on reload.
+                <p className="text-[12.5px] leading-relaxed text-[var(--background)]/78">
+                  Requests are sent statelessly (<code className="text-[12px] text-[var(--accent)]">store: false</code>) with no server-side image storage. Previews stay solely in your current browser tab memory and disappear on reload.
                 </p>
               </Disclosure>
 
               {genError && (
                 <div
                   role="alert"
-                  className="rounded-xl bg-[#B99A72]/16 border border-[#B99A72]/35 px-4 py-3 text-[13px] text-[#F5E9D6] flex items-start justify-between gap-3"
+                  className="rounded-xl bg-[var(--accent)]/16 border border-[var(--accent)]/35 px-4 py-3 text-[13px] text-[var(--accent)] flex items-start justify-between gap-3"
                 >
                   <div className="flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-[#E4CFAF] shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
                     <span>{genError.message}</span>
                   </div>
                   {genError.retryable && !generating && (
                     <button
                       type="button"
                       onClick={handleGenerate}
-                      className="text-[12px] font-semibold text-[#E4CFAF] underline underline-offset-2 shrink-0 cursor-pointer"
+                      className="text-[12px] font-semibold text-[var(--accent)] underline underline-offset-2 shrink-0 cursor-pointer"
                     >
                       Retry
                     </button>
@@ -1280,8 +1297,8 @@ export function TryOnStudio({
                   disabled={!canGenerate}
                   className={`inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[13.5px] font-semibold transition-all whitespace-nowrap ${
                     canGenerate
-                      ? 'bg-[#FAF9F6] text-[#242522] hover:bg-[#E4CFAF] cursor-pointer'
-                      : 'bg-[#FAF9F6]/20 text-[#FAF9F6]/50 cursor-not-allowed'
+                      ? 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--accent)] cursor-pointer'
+                      : 'bg-[var(--background)]/20 text-[var(--background)]/50 cursor-not-allowed'
                   }`}
                 >
                   {generating ? (
@@ -1301,14 +1318,14 @@ export function TryOnStudio({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-5 py-3.5 rounded-full bg-[#FAF9F6]/10 hover:bg-[#FAF9F6]/18 text-[13px] font-medium text-[#FAF9F6] transition-colors cursor-pointer"
+                    className="px-5 py-3.5 rounded-full bg-[var(--background)]/10 hover:bg-[var(--background)]/18 text-[13px] font-medium text-[var(--background)] transition-colors cursor-pointer"
                   >
                     Upload portrait
                   </button>
                 )}
 
                 {activePreview && !generating && (
-                  <span className="text-[12px] text-[#E4CFAF] flex items-center gap-1.5">
+                  <span className="text-[12px] text-[var(--accent)] flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Ready ({(activePreview.processingMs / 1000).toFixed(1)}s)
                   </span>
@@ -1318,10 +1335,10 @@ export function TryOnStudio({
 
             {/* Active preview disclosure */}
             {activePreview && (
-              <div className="rounded-2xl bg-[#F3F0EA] p-4 text-[12.5px] text-[#565752] flex items-start gap-2.5">
-                <Info className="w-4 h-4 text-[#7A6142] shrink-0 mt-0.5" />
+              <div className="rounded-2xl bg-[var(--surface)] p-4 text-[12.5px] text-[var(--text-secondary)] flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-[var(--accent-deep)] shrink-0 mt-0.5" />
                 <p>
-                  <strong className="text-[#242522]">
+                  <strong className="text-[var(--text)]">
                     {activePreview.styleName} · {activePreview.provider} ({activePreview.model}):
                   </strong>{' '}
                   {activePreview.notice}
@@ -1337,7 +1354,7 @@ export function TryOnStudio({
               variant="light"
               className="rounded-2xl overflow-hidden"
             >
-              <div className="space-y-3 text-[12.5px] text-[#565752]">
+              <div className="space-y-3 text-[12.5px] text-[var(--text-secondary)]">
                 <ul className="space-y-1.5 leading-relaxed">
                   <li>
                     · Image editing aims to keep your face, expression, and lighting natural, though small shifts in hairline, skin texture, ear shape, or lighting tone can occur.
@@ -1352,21 +1369,21 @@ export function TryOnStudio({
                 <div className="pt-1 flex flex-wrap gap-4 text-[12.5px]">
                   <Link
                     href="/results"
-                    className="inline-flex items-center gap-1 text-[#7A6142] hover:text-[#242522] font-medium"
+                    className="inline-flex items-center gap-1 text-[var(--accent-deep)] hover:text-[var(--text)] font-medium"
                   >
                     Open my results
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                   <Link
                     href="/hairstyles"
-                    className="inline-flex items-center gap-1 text-[#7A6142] hover:text-[#242522] font-medium"
+                    className="inline-flex items-center gap-1 text-[var(--accent-deep)] hover:text-[var(--text)] font-medium"
                   >
                     Browse hairstyle guide
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                   <Link
                     href="/glasses"
-                    className="inline-flex items-center gap-1 text-[#7A6142] hover:text-[#242522] font-medium"
+                    className="inline-flex items-center gap-1 text-[var(--accent-deep)] hover:text-[var(--text)] font-medium"
                   >
                     Browse eyewear &amp; grooming
                     <ArrowRight className="w-3.5 h-3.5" />

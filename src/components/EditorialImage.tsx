@@ -27,12 +27,12 @@ export function EditorialImage({
   if (hasError) {
     return (
       <div
-        className={`flex items-center justify-center bg-[#211F1D] text-[#A79A8B] ${containerClassName}`}
+        className={`flex items-center justify-center bg-[var(--surface)] text-[var(--text-secondary)] ${containerClassName}`}
         role="img"
         aria-label={alt}
       >
         <div className="px-6 text-center">
-          <p className="font-serif text-lg italic text-[#CFC6BB]">
+          <p className="font-serif text-lg italic text-[var(--text-secondary)]">
             {fallbackLabel || alt}
           </p>
         </div>
@@ -41,7 +41,7 @@ export function EditorialImage({
   }
 
   return (
-    <div className={`relative overflow-hidden bg-[#211F1D] ${containerClassName}`}>
+    <div className={`relative overflow-hidden bg-[var(--surface)] ${containerClassName}`}>
       <Image
         src={src}
         alt={alt}

@@ -72,7 +72,7 @@ export function BeforeAfterComparison({
       {/* Mode toggle bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
-          className="inline-flex items-center gap-1 rounded-full bg-[#F3F0EA] p-1"
+          className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] p-1"
           role="group"
           aria-label="Comparison view mode"
         >
@@ -82,8 +82,8 @@ export function BeforeAfterComparison({
             aria-pressed={viewMode === 'slider'}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
               viewMode === 'slider'
-                ? 'bg-[#242522] text-[#FAF9F6]'
-                : 'text-[#565752] hover:text-[#242522]'
+                ? 'bg-[var(--text)] text-[var(--background)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
             }`}
           >
             <SplitSquareHorizontal className="w-3.5 h-3.5" />
@@ -95,8 +95,8 @@ export function BeforeAfterComparison({
             aria-pressed={viewMode === 'side-by-side'}
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer ${
               viewMode === 'side-by-side'
-                ? 'bg-[#242522] text-[#FAF9F6]'
-                : 'text-[#565752] hover:text-[#242522]'
+                ? 'bg-[var(--text)] text-[var(--background)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
             }`}
           >
             <Columns2 className="w-3.5 h-3.5" />
@@ -105,11 +105,11 @@ export function BeforeAfterComparison({
         </div>
 
         {viewMode === 'slider' && (
-          <div className="flex items-center gap-2 text-[11.5px] text-[#6C6D67]">
+          <div className="flex items-center gap-2 text-[11.5px] text-[var(--text-muted)]">
             <button
               type="button"
               onClick={() => setSplitPct(4)}
-              className="hover:text-[#242522] underline-offset-2 hover:underline cursor-pointer"
+              className="hover:text-[var(--text)] underline-offset-2 hover:underline cursor-pointer"
             >
               Show preview
             </button>
@@ -117,7 +117,7 @@ export function BeforeAfterComparison({
             <button
               type="button"
               onClick={() => setSplitPct(50)}
-              className="hover:text-[#242522] underline-offset-2 hover:underline cursor-pointer"
+              className="hover:text-[var(--text)] underline-offset-2 hover:underline cursor-pointer"
             >
               50/50
             </button>
@@ -125,7 +125,7 @@ export function BeforeAfterComparison({
             <button
               type="button"
               onClick={() => setSplitPct(96)}
-              className="hover:text-[#242522] underline-offset-2 hover:underline cursor-pointer"
+              className="hover:text-[var(--text)] underline-offset-2 hover:underline cursor-pointer"
             >
               Show original
             </button>
@@ -140,7 +140,7 @@ export function BeforeAfterComparison({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[#F3F0EA] select-none touch-none cursor-ew-resize shadow-[0_18px_40px_-24px_rgba(36,37,34,0.28)]"
+          className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[var(--surface)] select-none touch-none cursor-ew-resize shadow-[0_18px_40px_-24px_rgba(36,37,34,0.28)]"
         >
           {/* After (full base layer) */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -166,16 +166,16 @@ export function BeforeAfterComparison({
           </div>
 
           {/* Labels */}
-          <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[#242522]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FAF9F6] pointer-events-none">
+          <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[var(--text)]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--background)] pointer-events-none">
             {beforeLabel}
           </span>
-          <span className="absolute top-4 right-4 px-3 py-1 rounded-full bg-[#FAF9F6]/88 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[#242522] pointer-events-none">
+          <span className="absolute top-4 right-4 px-3 py-1 rounded-full bg-[var(--background)]/88 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)] pointer-events-none">
             {afterLabel}
           </span>
 
           {/* Divider line & draggable handle */}
           <div
-            className="absolute top-0 bottom-0 w-[2px] bg-[#FAF9F6] shadow-[0_0_12px_rgba(36,37,34,0.5)] pointer-events-none"
+            className="absolute top-0 bottom-0 w-[2px] bg-[var(--background)] shadow-[0_0_12px_rgba(36,37,34,0.5)] pointer-events-none"
             style={{ left: `${splitPct}%` }}
           />
           <div
@@ -187,24 +187,24 @@ export function BeforeAfterComparison({
             aria-valuenow={Math.round(splitPct)}
             onKeyDown={handleKeyDown}
             style={{ left: `${splitPct}%` }}
-            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[#FAF9F6] text-[#242522] shadow-[0_8px_24px_rgba(36,37,34,0.35)] border border-[#B99A72]/60 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B99A72]"
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--background)] text-[var(--text)] shadow-[0_8px_24px_rgba(36,37,34,0.35)] border border-[var(--accent)]/60 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             <MoveHorizontal className="w-4 h-4" />
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <figure className="relative rounded-[24px] overflow-hidden bg-[#F3F0EA] aspect-[4/5]">
+          <figure className="relative rounded-[24px] overflow-hidden bg-[var(--surface)] aspect-[4/5]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={beforeUrl} alt={altBefore} className="w-full h-full object-cover" />
-            <figcaption className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[#242522]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FAF9F6]">
+            <figcaption className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[var(--text)]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--background)]">
               {beforeLabel}
             </figcaption>
           </figure>
-          <figure className="relative rounded-[24px] overflow-hidden bg-[#F3F0EA] aspect-[4/5]">
+          <figure className="relative rounded-[24px] overflow-hidden bg-[var(--surface)] aspect-[4/5]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={afterUrl} alt={altAfter} className="w-full h-full object-cover" />
-            <figcaption className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[#FAF9F6]/90 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[#242522]">
+            <figcaption className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[var(--background)]/90 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)]">
               {afterLabel}
             </figcaption>
           </figure>

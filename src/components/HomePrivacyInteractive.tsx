@@ -1,344 +1,252 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
-import { SlidersHorizontal } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Lock, Shield, SlidersHorizontal, Zap } from 'lucide-react';
+import { useState, type KeyboardEvent } from 'react';
 import { EDITORIAL_PLATES } from '@/data/editorialVisuals';
 
 type PrivacyStepId = 'on-device' | 'control' | 'try-on';
 
-interface PrivacyStep {
-  id: PrivacyStepId;
-  index: string;
-  title: string;
-  summary: string;
-  detail: string;
-}
-
-const PRIVACY_STEPS: readonly PrivacyStep[] = [
+const PRIVACY_ITEMS = [
   {
-    id: 'on-device',
-    index: '01',
+    id: 'on-device' as const,
+    icon: Shield,
     title: 'On-device Analysis',
-    summary: 'Analysis happens privately on your device.',
+    description: 'All processing happens locally in your browser.',
     detail:
-      'Your face analysis runs privately on your device, and your photo is not uploaded for face analysis.',
+      'Your face landmarks and proportion ratios are computed entirely on your device. Your photo is never uploaded for analysis.',
   },
   {
-    id: 'control',
-    index: '02',
+    id: 'control' as const,
+    icon: Lock,
     title: 'Your Control',
-    summary: 'Replace or remove your photo anytime.',
+    description: 'You decide what to share.',
     detail:
-      'You can replace or remove your photo whenever you like. It stays only while you use this page and clears automatically when you close or refresh—no saved profile or photo library is created.',
+      'Replace or remove your photo anytime. It lives only in your active tab session and clears automatically when you refresh or close.',
   },
   {
-    id: 'try-on',
-    index: '03',
+    id: 'try-on' as const,
+    icon: Zap,
     title: 'Optional Virtual Try-On',
-    summary: 'Explicit consent before any external preview.',
+    description: 'Try styles with your photo, only if you choose.',
     detail:
-      'Virtual Try-On is completely optional. Only after you give explicit consent inside the Try-On studio does Mirelle send your selected photo to Google Gemini to create a preview.',
+      'Drag the vertical line to preview eyewear before & after. External previews run only after your explicit consent.',
   },
 ] as const;
 
 const BEFORE_SRC = '/images/detector_framing_example_1797877640807.jpg';
 const AFTER_SRC = '/editorial/privacy_tryon_after_eyewear_1798109398304.jpg';
-
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 export function HomePrivacyInteractive() {
   const [activeId, setActiveId] = useState<PrivacyStepId>('on-device');
-  const [hasSwitched, setHasSwitched] = useState(false);
   const [splitPct, setSplitPct] = useState(50);
-  const panelRef = useRef<HTMLDivElement | null>(null);
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const prefersReducedMotion = useReducedMotion();
 
-  const activeStep = PRIVACY_STEPS.find((s) => s.id === activeId) ?? PRIVACY_STEPS[0];
-
-  const scrollPanelIntoViewIfNeeded = () => {
-    // Only assist scrolling in the stacked layout (< lg) where tabs sit beneath the visual
-    if (typeof window === 'undefined' || !window.matchMedia('(max-width: 1023px)').matches) {
-      return;
-    }
-    const panel = panelRef.current;
-    if (!panel) return;
-    const rect = panel.getBoundingClientRect();
-    const headerOffset = 88; // 72px sticky header + 16px breathing room
-    if (rect.top < headerOffset || rect.bottom > window.innerHeight) {
-      const targetY = Math.max(0, window.scrollY + rect.top - headerOffset);
-      window.scrollTo({
-        top: targetY,
-        behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      });
-    }
-  };
-
-  const selectStep = (nextId: PrivacyStepId) => {
-    setHasSwitched(true);
-    setActiveId(nextId);
-    if (typeof window !== 'undefined') {
-      window.requestAnimationFrame(() => {
-        scrollPanelIntoViewIfNeeded();
-      });
-    }
-  };
-
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const count = PRIVACY_STEPS.length;
-    let nextIdx: number | null = null;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % count;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + count) % count;
-    else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = count - 1;
-
-    if (nextIdx !== null) {
+    const count = PRIVACY_ITEMS.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
       e.preventDefault();
-      selectStep(PRIVACY_STEPS[nextIdx].id);
-      tabRefs.current[nextIdx]?.focus({ preventScroll: true });
+      setActiveId(PRIVACY_ITEMS[(idx + 1) % count].id);
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setActiveId(PRIVACY_ITEMS[(idx - 1 + count) % count].id);
     }
   };
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-9">
+      {/* Section Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-3 max-w-xl">
-          <p className="text-[12px] font-medium tracking-[0.06em] text-[#7A6142]">
-            Privacy &amp; trust
-          </p>
-          <h2 className="font-serif text-[clamp(2.2rem,3.6vw,3.1rem)] leading-[1.06] text-[#242522] text-balance">
-            Built for quiet trust, with clear boundaries.
+        <div className="space-y-2.5 max-w-xl">
+          <div className="flex items-center gap-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-deep)]">
+              Privacy &amp; Trust
+            </p>
+            <span aria-hidden="true" className="h-px w-12 bg-[var(--accent)]/45" />
+          </div>
+          <h2 className="font-serif text-[clamp(2.1rem,3.6vw,2.95rem)] leading-[1.06] text-[var(--text)]">
+            Built for quiet trust,
+            <br />
+            with clear boundaries.
           </h2>
         </div>
-        <p className="text-[14.5px] leading-[1.65] text-[#565752] max-w-sm">
-          Choose each principle to understand how your photo is handled at every stage.
+        <p className="text-[13.5px] leading-[1.65] text-[var(--text-secondary)] max-w-[300px]">
+          Select any principle below to see how your photo is handled.
         </p>
       </div>
 
-      {/* Balanced two-column composition: distinct editorial visual stage + 3 selectable steps */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        {/* Main visual stage — genuinely distinct artwork & presentation per step, zero fake controls */}
-        <div className="lg:col-span-6">
-          <div
-            ref={panelRef}
-            id="privacy-step-panel"
-            role="tabpanel"
-            aria-labelledby={`privacy-tab-${activeStep.id}`}
-            className="scroll-mt-[88px] overflow-hidden rounded-[22px] bg-[#FAF9F6] border border-[#E2DBD0]"
-          >
-            {/* STEP 01: Front-facing editorial portrait with delicate bronze facial landmark lines */}
-            {activeStep.id === 'on-device' && (
+      {/* Split Content: Interactive Visual on Left + 3 Selectable Trust Pillars on Right */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
+        {/* Left Interactive Visual Stage */}
+        <div className="md:col-span-6 relative">
+          <AnimatePresence mode="wait" initial={false}>
+            {activeId === 'on-device' && (
               <motion.div
-                key="stage-on-device"
-                initial={hasSwitched && !prefersReducedMotion ? { opacity: 0.78, y: 4 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: EASE_OUT }}
-                className="flex flex-col"
+                key="privacy-on-device"
+                initial={prefersReducedMotion ? false : { opacity: 0.4, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0.4, scale: 0.985 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.28, ease: EASE_OUT }}
+                className="relative aspect-[4/3] w-full overflow-hidden rounded-[18px] border border-[var(--border)] shadow-[var(--plate-shadow)]"
               >
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-[#E8E2D8] bg-[#F7F4EE]">
-                    <span className="text-[11.5px] font-medium text-[#242522] tracking-[0.01em]">
-                      Private on-device analysis
-                    </span>
-                    <span className="text-[11.5px] text-[#7A6142]">
-                      No photo upload
-                    </span>
-                  </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/editorial/privacy_profile_dark.jpg"
+                  alt="Serene woman profile in warm bronze rim lighting representing private on-device facial analysis"
+                  className="privacy-portrait privacy-portrait-dark absolute inset-0 h-full w-full object-cover object-center"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/editorial/privacy_profile_light.jpg"
+                  alt="Serene woman profile in warm natural daylight representing private on-device facial analysis"
+                  className="privacy-portrait privacy-portrait-light absolute inset-0 h-full w-full object-cover object-center"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_48%,var(--surface)_100%)] opacity-55"
+                />
+              </motion.div>
+            )}
 
-                  <div className="relative aspect-[4/3] bg-[#E9E4DC] overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={EDITORIAL_PLATES.privacyStill.src}
-                      alt={EDITORIAL_PLATES.privacyStill.alt}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                      style={{ objectPosition: EDITORIAL_PLATES.privacyStill.objectPosition }}
-                    />
-                  </div>
-
-                  <div className="px-5 py-3.5 border-t border-[#E8E2D8] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#565752]">
-                    <span className="font-medium text-[#242522]">Face analysis stays on your device</span>
-                    <span className="text-[#7A6142]">Photo is not uploaded for analysis</span>
-                  </div>
-                </motion.div>
-              )}
-
-            {/* STEP 02: Editorial portrait review illustrating personal photo control & privacy */}
-            {activeStep.id === 'control' && (
+            {activeId === 'control' && (
               <motion.div
-                key="stage-control"
-                initial={hasSwitched && !prefersReducedMotion ? { opacity: 0.78, y: 4 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: EASE_OUT }}
-                className="flex flex-col"
+                key="privacy-control"
+                initial={prefersReducedMotion ? false : { opacity: 0.4, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0.4, scale: 0.985 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.28, ease: EASE_OUT }}
+                className="relative aspect-[4/3] w-full overflow-hidden rounded-[18px] border border-[var(--border)] shadow-[var(--plate-shadow)] bg-[var(--surface-card)]"
               >
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-[#E8E2D8] bg-[#F7F4EE]">
-                    <span className="text-[11.5px] font-medium text-[#242522] tracking-[0.01em]">
-                      Your photo, your choice
-                    </span>
-                    <span className="text-[11.5px] text-[#7A6142]">
-                      Replace or remove anytime
-                    </span>
-                  </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={EDITORIAL_PLATES.privacyMemory.src}
+                  alt={EDITORIAL_PLATES.privacyMemory.alt}
+                  className="h-full w-full object-cover"
+                  style={{ objectPosition: EDITORIAL_PLATES.privacyMemory.objectPosition }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(to_top,rgba(13,11,9,0.72),transparent)]"
+                />
+                <div className="absolute inset-x-0 bottom-0 p-4 flex items-center justify-between text-[#F2ECE4]">
+                  <span className="font-serif text-[17px]">Session-only memory</span>
+                  <span className="text-[10.5px] uppercase tracking-[0.16em] text-[#DFC3A3]">
+                    No saved profile
+                  </span>
+                </div>
+              </motion.div>
+            )}
 
-                  <div className="relative aspect-[4/3] bg-[#EAE5DC] overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={EDITORIAL_PLATES.privacyMemory.src}
-                      alt={EDITORIAL_PLATES.privacyMemory.alt}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                      style={{ objectPosition: EDITORIAL_PLATES.privacyMemory.objectPosition }}
-                    />
-                  </div>
-
-                  <div className="px-5 py-3.5 border-t border-[#E8E2D8] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#565752]">
-                    <span className="font-medium text-[#242522]">No saved profile or photo library</span>
-                    <span className="text-[#7A6142]">Cleared on close or refresh</span>
-                  </div>
-                </motion.div>
-              )}
-
-            {/* STEP 03: Pixel-aligned Before/After eyewear preview with clear consent-gate explanation */}
-            {activeStep.id === 'try-on' && (
+            {activeId === 'try-on' && (
               <motion.div
-                key="stage-try-on"
-                initial={hasSwitched && !prefersReducedMotion ? { opacity: 0.78, y: 4 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: EASE_OUT }}
-                className="flex flex-col"
+                key="privacy-tryon"
+                initial={prefersReducedMotion ? false : { opacity: 0.4, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0.4, scale: 0.985 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.28, ease: EASE_OUT }}
+                className="relative aspect-[4/3] w-full select-none overflow-hidden rounded-[18px] border border-[var(--accent)]/40 shadow-[var(--plate-shadow)] bg-[var(--surface-card)]"
               >
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-[#E8E2D8] bg-[#F7F4EE]">
-                    <span className="text-[11.5px] font-medium text-[#242522] tracking-[0.01em]">
-                      Before / After styling preview
-                    </span>
-                    <span className="text-[11.5px] text-[#7A6142]">
-                      Optional · Google Gemini
-                    </span>
-                  </div>
+                {/* Before portrait */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={BEFORE_SRC}
+                  alt="Original portrait before Virtual Try-On preview"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
 
-                  <div className="relative aspect-[4/3] bg-[#E6DFD5] overflow-hidden select-none">
-                    {/* Original portrait */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={BEFORE_SRC}
-                      alt="Original portrait before optional Virtual Try-On preview"
-                      referrerPolicy="no-referrer"
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
+                {/* After eyewear preview clipped by draggable vertical split */}
+                <div
+                  className="absolute inset-0 overflow-hidden"
+                  style={{ clipPath: `inset(0 0 0 ${splitPct}%)` }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={AFTER_SRC}
+                    alt="Virtual Try-On preview showing eyeglasses on the same portrait"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
 
-                    {/* Styled eyewear preview */}
-                    <div
-                      className="absolute inset-0 overflow-hidden"
-                      style={{ clipPath: `inset(0 0 0 ${splitPct}%)` }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={AFTER_SRC}
-                        alt="Sample Virtual Try-On preview showing slim tortoiseshell-bronze optical frames on the same portrait"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
+                {/* Vertical draggable divider line + knob */}
+                <div
+                  aria-hidden="true"
+                  style={{ left: `${splitPct}%` }}
+                  className="pointer-events-none absolute inset-y-0 w-[1.5px] -translate-x-1/2 bg-[var(--accent-deep)] shadow-[0_0_12px_rgba(207,175,142,0.85)]"
+                >
+                  <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-[0_6px_20px_rgba(0,0,0,0.45)]">
+                    <SlidersHorizontal className="h-4 w-4" />
+                  </span>
+                </div>
 
-                    {/* Crisp vertical divider handle lowered to neck level so eyes and frames stay clear */}
-                    <div
-                      aria-hidden="true"
-                      style={{ left: `${splitPct}%` }}
-                      className="pointer-events-none absolute top-0 bottom-0 -translate-x-1/2 w-[1.5px] bg-[#FAF9F6]"
-                    >
-                      <span className="absolute top-[74%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#242522] text-[#FAF9F6] border border-[#FAF9F6]/85 flex items-center justify-center shadow-sm">
-                        <SlidersHorizontal className="w-4 h-4" />
-                      </span>
-                    </div>
+                {/* Accessible range slider capturing mouse drag, touch, and keyboard */}
+                <input
+                  type="range"
+                  min={8}
+                  max={92}
+                  value={splitPct}
+                  aria-label="Drag to compare before and after Virtual Try-On"
+                  onChange={(e) => setSplitPct(Number(e.target.value))}
+                  className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+                />
 
-                    {/* Accessible keyboard & touch comparison slider */}
-                    <input
-                      type="range"
-                      min={10}
-                      max={90}
-                      value={splitPct}
-                      aria-label="Compare original portrait and sample eyewear preview"
-                      onChange={(e) => setSplitPct(Number(e.target.value))}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
-                    />
-
-                    <span className="pointer-events-none absolute bottom-3 left-3 text-[11px] font-medium text-[#242522] bg-[#FAF9F6]/90 px-2.5 py-1 rounded-sm">
-                      Before
-                    </span>
-                    <span className="pointer-events-none absolute bottom-3 right-3 text-[11px] font-medium text-[#FAF9F6] bg-[#242522]/85 px-2.5 py-1 rounded-sm">
-                      After preview
-                    </span>
-                  </div>
-
-                  {/* Calm factual consent-gate explanation (no fake interactive checkbox) */}
-                  <div className="px-5 py-3.5 border-t border-[#E8E2D8] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#565752]">
-                    <span className="font-medium text-[#242522]">Only sent after explicit consent</span>
-                    <span className="text-[#7A6142]">One selected photo per request</span>
-                  </div>
-                </motion.div>
-              )}
-          </div>
+                {/* Corner labels */}
+                <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/65 px-3 py-1 text-[11px] font-medium text-[#F5EFE7] backdrop-blur-sm">
+                  Before
+                </span>
+                <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-[var(--cta-bg)]/95 px-3 py-1 text-[11px] font-semibold text-[var(--cta-fg)]">
+                  After Try-On
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* Right column: Three selectable editorial steps */}
+        {/* Right Selectable Trust Pillar Tabs */}
         <div
           role="tablist"
-          aria-label="Privacy and data control steps"
-          className="lg:col-span-6 flex flex-col divide-y divide-[#DFD8CD] border-t border-b border-[#DFD8CD]"
+          aria-label="Privacy and trust features"
+          className="md:col-span-6 md:pl-4 lg:pl-8 space-y-3"
         >
-          {PRIVACY_STEPS.map((step, idx) => {
-            const isActive = step.id === activeId;
+          {PRIVACY_ITEMS.map(({ id, icon: Icon, title, description, detail }, idx) => {
+            const isActive = activeId === id;
             return (
               <button
-                key={step.id}
-                ref={(el) => {
-                  tabRefs.current[idx] = el;
-                }}
+                key={id}
                 type="button"
                 role="tab"
-                id={`privacy-tab-${step.id}`}
                 aria-selected={isActive}
-                aria-controls="privacy-step-panel"
-                onClick={() => selectStep(step.id)}
+                onClick={() => setActiveId(id)}
                 onKeyDown={(e) => handleKeyDown(e, idx)}
-                className={`group w-full text-left py-6 px-3 sm:px-4 transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#242522] ${
-                  isActive ? 'bg-[#EAE5DC]/65' : 'hover:bg-[#EAE5DC]/30'
+                className={`w-full text-left flex items-start gap-4 rounded-[16px] border p-4 transition-all duration-200 cursor-pointer ${
+                  isActive
+                    ? 'border-[var(--accent)]/55 bg-[var(--accent-soft)] shadow-[0_12px_28px_-18px_rgba(0,0,0,0.45)]'
+                    : 'border-transparent hover:border-[var(--border)] hover:bg-[var(--surface-card)]/60'
                 }`}
               >
-                <div className="flex items-start gap-4">
-                  <span
-                    className={`w-8 h-8 shrink-0 rounded-full border text-[11.5px] font-semibold tabular-nums flex items-center justify-center transition-colors duration-200 ${
-                      isActive
-                        ? 'bg-[#242522] border-[#242522] text-[#FAF9F6]'
-                        : 'bg-[#FAF9F6] border-[#D6CEC1] text-[#6C6D67] group-hover:border-[#B99A72] group-hover:text-[#242522]'
-                    }`}
-                  >
-                    {step.index}
-                  </span>
+                <span
+                  aria-hidden="true"
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    isActive
+                      ? 'border-[var(--accent)] bg-[var(--cta-bg)] text-[var(--cta-fg)]'
+                      : 'border-[var(--accent)]/35 bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" strokeWidth={1.8} />
+                </span>
 
-                  <div className="space-y-1.5 flex-1">
-                    <h3
-                      className={`font-serif text-[25px] leading-tight transition-colors duration-200 ${
-                        isActive ? 'text-[#242522]' : 'text-[#565752] group-hover:text-[#242522]'
-                      }`}
-                    >
-                      {step.title}
-                    </h3>
-                    <p className="text-[13.5px] font-medium text-[#7A6142]">
-                      {step.summary}
+                <div className="space-y-1 pt-0.5 min-w-0">
+                  <h3 className="text-[14.5px] font-semibold text-[var(--text)] leading-snug">
+                    {title}
+                  </h3>
+                  <p className="text-[13px] leading-[1.55] text-[var(--text-secondary)]">
+                    {description}
+                  </p>
+                  {isActive && (
+                    <p className="pt-1 text-[12px] leading-[1.6] text-[var(--accent-deep)]">
+                      {detail}
                     </p>
-                    {isActive && (
-                      <motion.p
-                        initial={hasSwitched && !prefersReducedMotion ? { opacity: 0, y: 4 } : false}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: EASE_OUT }}
-                        className="text-[14px] leading-[1.64] text-[#565752] pt-1"
-                      >
-                        {step.detail}
-                      </motion.p>
-                    )}
-                  </div>
+                  )}
                 </div>
               </button>
             );

@@ -48,6 +48,7 @@ function buildFramingNote(hints: TryOnFramingHints | undefined): string {
       dim: 'Match the portrait’s soft dim ambient lighting and natural shadows.',
       bright: 'Match the portrait’s bright ambient illumination and soft highlights.',
       uneven: 'Match the directional left/right light falloff already present on the subject’s face.',
+      unavailable: '',
     };
     if (lightingMap[hints.lightingStatus]) {
       details.push(lightingMap[hints.lightingStatus]);

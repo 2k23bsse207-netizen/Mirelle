@@ -2,6 +2,7 @@ import { FACE_CONTOUR_LOOPS, LANDMARK_INDICES } from '@/lib/faceGeometry';
 import type {
   AnalysisErrorCode,
   FaceBoundingBox,
+  FaceResolutionMetrics,
   LightingAssessment,
   MeasurementReliability,
   NormalizedLandmarkPoint,
@@ -97,7 +98,7 @@ const CRITICAL_CROP_ANCHORS: Array<{
   label: string;
   edge: 'top' | 'bottom' | 'left' | 'right';
 }> = [
-  { idx: LANDMARK_INDICES.foreheadTop, label: 'forehead', edge: 'top' },
+  { idx: LANDMARK_INDICES.upperForehead, label: 'upper forehead', edge: 'top' },
   { idx: LANDMARK_INDICES.chin, label: 'chin', edge: 'bottom' },
   { idx: LANDMARK_INDICES.cheekLeft, label: 'left cheek', edge: 'left' },
   { idx: LANDMARK_INDICES.cheekRight, label: 'right cheek', edge: 'right' },
@@ -249,8 +250,8 @@ export function assessSharpnessFromImage(
   if (!ctx) {
     return {
       score: 0,
-      status: 'sharp',
-      note: 'Focus check unavailable on this browser.',
+      status: 'unavailable',
+      note: 'Focus could not be sampled on this browser, so sharpness is unknown.',
     };
   }
 
@@ -302,6 +303,14 @@ export function assessSharpnessFromImage(
     const variance = count > 0 ? Math.max(0, sumSq / count - mean * mean) : 0;
     const score = Math.round(variance);
 
+    if (count === 0) {
+      return {
+        score: 0,
+        status: 'unavailable',
+        note: 'Focus could not be sampled from the face region, so sharpness is unknown.',
+      };
+    }
+
     if (score < 28) {
       return {
         score,
@@ -314,7 +323,7 @@ export function assessSharpnessFromImage(
       return {
         score,
         status: 'soft',
-        note: 'Portrait focus looks slightly soft. Fine edge contours such as jaw angle and chin taper may be approximate.',
+        note: 'Portrait focus looks slightly soft. Fine edge contours such as the lower-face contour angle and chin taper may be approximate.',
       };
     }
 
@@ -326,8 +335,8 @@ export function assessSharpnessFromImage(
   } catch {
     return {
       score: 0,
-      status: 'sharp',
-      note: 'Focus check unavailable on this browser.',
+      status: 'unavailable',
+      note: 'Focus could not be sampled from this image, so sharpness is unknown.',
     };
   }
 }
@@ -348,12 +357,17 @@ export function evaluatePortraitQuality(params: {
   completeness: LandmarkCompletenessReport;
   crop: CropVisibilityReport;
   faceBox: FaceBoundingBox;
+  faceResolution: FaceResolutionMetrics;
   pose: PoseAssessment;
   lighting: LightingAssessment;
   sharpness: SharpnessAssessment;
   landmarks?: NormalizedLandmarkPoint[];
 }): QualityGateOutcome {
-  const { completeness, crop, faceBox, pose, lighting, sharpness, landmarks } = params;
+  const { completeness, crop, faceBox, faceResolution, pose, lighting, sharpness, landmarks } = params;
+  const effectiveFaceBox = faceResolution.effectiveFaceBox;
+  const downscaled =
+    faceResolution.inferenceWidth < faceResolution.originalImageWidth ||
+    faceResolution.inferenceHeight < faceResolution.originalImageHeight;
   const yawAngleDeg = landmarks ? estimateYawAngleDeg(landmarks) : 0;
 
   const unreliableMeasurements: UnreliableMeasurementNote[] = [];
@@ -447,11 +461,19 @@ export function evaluatePortraitQuality(params: {
     };
   }
 
-  if (faceBox.width < MIN_USABLE_FACE_WIDTH_PX || faceBox.height < MIN_USABLE_FACE_HEIGHT_PX) {
+  if (
+    effectiveFaceBox.width < MIN_USABLE_FACE_WIDTH_PX ||
+    effectiveFaceBox.height < MIN_USABLE_FACE_HEIGHT_PX
+  ) {
+    const effectiveLabel = `${Math.round(effectiveFaceBox.width)} × ${Math.round(effectiveFaceBox.height)} px`;
+    const originalLabel = `${Math.round(faceBox.width)} × ${Math.round(faceBox.height)} px`;
+    const downscaleNote = downscaled
+      ? ` at the ${faceResolution.inferenceWidth} × ${faceResolution.inferenceHeight} px analysis resolution (after downscaling the ${faceResolution.originalImageWidth} × ${faceResolution.originalImageHeight} px image; original face span ${originalLabel})`
+      : ' inside the image';
     return {
       fatalError: {
         code: 'small_face',
-        message: `The detected face spans only ${Math.round(faceBox.width)} × ${Math.round(faceBox.height)} px inside the image, which is too small to separate forehead, cheekbone, and jawline landmarks reliably. Try cropping closer around the head and shoulders or using a clearer photo.`,
+        message: `The detected face spans only ${effectiveLabel}${downscaleNote}, which is too small to separate forehead, cheekbone, and jawline landmarks reliably. Try cropping closer around the head and shoulders or using a clearer photo.`,
       },
       reliability: {
         overall: 'low',
@@ -483,31 +505,50 @@ export function evaluatePortraitQuality(params: {
   };
 
   const isSmallFace =
-    faceBox.width < COMFORTABLE_FACE_WIDTH_PX || faceBox.height < COMFORTABLE_FACE_HEIGHT_PX;
+    effectiveFaceBox.width < COMFORTABLE_FACE_WIDTH_PX ||
+    effectiveFaceBox.height < COMFORTABLE_FACE_HEIGHT_PX;
 
   if (isSmallFace) {
     warnings.push(
-      `Compact face resolution (${Math.round(faceBox.width)} × ${Math.round(faceBox.height)} px detected). Analysis completed without upscaling, though fine contour ratios may vary slightly.`
+      downscaled
+        ? `Facial detail is compact: the face spans ${Math.round(faceBox.width)} × ${Math.round(faceBox.height)} px in the original image, but only ${Math.round(effectiveFaceBox.width)} × ${Math.round(effectiveFaceBox.height)} px after downscaling ${faceResolution.originalImageWidth} × ${faceResolution.originalImageHeight} to ${faceResolution.inferenceWidth} × ${faceResolution.inferenceHeight} for analysis. Analysis completed without upscaling, though fine contour ratios may vary slightly.`
+        : `Compact face resolution (${Math.round(effectiveFaceBox.width)} × ${Math.round(effectiveFaceBox.height)} px detected). Analysis completed without upscaling, though fine contour ratios may vary slightly.`
     );
     extraPenalty += 10;
     capTo('moderate');
     addUnreliable('chin_taper', 'Chin taper ratio', 'Small pixel span reduces lower-chin boundary precision.');
-    addUnreliable('jaw_angle', 'Estimated jaw angle', 'Fine angular estimates fluctuate on compact face crops.');
+    addUnreliable(
+      'lower_face_contour_angle',
+      'Lower-face contour angle',
+      'Fine angular estimates fluctuate on compact face crops.'
+    );
   }
 
-  if (sharpness.status === 'blurry') {
+  if (sharpness.status === 'unavailable') {
+    warnings.push(sharpness.note);
+    extraPenalty += 6;
+    capTo('moderate');
+  } else if (sharpness.status === 'blurry') {
     warnings.push(sharpness.note);
     extraPenalty += 14;
     capTo('borderline');
     addUnreliable('forehead_width', 'Forehead width', 'Blur softens upper temple boundaries.');
     addUnreliable('jaw_width', 'Jaw width', 'Blur softens lower jaw corner contours.');
     addUnreliable('chin_taper', 'Chin taper ratio', 'Blur reduces chin edge sharpness.');
-    addUnreliable('jaw_angle', 'Estimated jaw angle', 'Softened cheek-to-jaw curves lower angle stability.');
+    addUnreliable(
+      'lower_face_contour_angle',
+      'Lower-face contour angle',
+      'Softened cheek-to-jaw curves lower angle stability.'
+    );
   } else if (sharpness.status === 'soft') {
     warnings.push(sharpness.note);
     extraPenalty += 5;
     capTo('moderate');
-    addUnreliable('jaw_angle', 'Estimated jaw angle', 'Slightly soft focus reduces corner-angle precision.');
+    addUnreliable(
+      'lower_face_contour_angle',
+      'Lower-face contour angle',
+      'Slightly soft focus reduces lower-contour angle precision.'
+    );
   }
 
   if (crop.status === 'tight') {
@@ -523,6 +564,11 @@ export function evaluatePortraitQuality(params: {
       addUnreliable('height_width', 'Height-to-width ratio', 'Chin sits very close to the bottom crop edge.');
       addUnreliable('vertical_thirds', 'Vertical facial thirds', 'Lower-third boundary sits near the bottom edge.');
       addUnreliable('chin_taper', 'Chin taper ratio', 'Chin sits tightly against the bottom frame edge.');
+      addUnreliable(
+        'lower_face_contour_angle',
+        'Lower-face contour angle',
+        'Chin apex sits tightly near the bottom frame edge.'
+      );
     }
     if (crop.croppedEdges.includes('left') || crop.croppedEdges.includes('right')) {
       addUnreliable('cheekbone_width', 'Cheekbone width', 'Side cheek contour sits very close to the frame edge.');
@@ -541,7 +587,11 @@ export function evaluatePortraitQuality(params: {
     capTo('moderate');
   }
 
-  if (lighting.status !== 'optimal') {
+  if (lighting.status === 'unavailable') {
+    warnings.push(lighting.note);
+    extraPenalty += 4;
+    capTo('moderate');
+  } else if (lighting.status !== 'optimal') {
     warnings.push(lighting.note);
     if (lighting.status === 'dim' || lighting.status === 'bright') {
       capTo('moderate');
@@ -555,7 +605,9 @@ export function evaluatePortraitQuality(params: {
   let overall: MeasurementReliability['overall'] = 'good';
   if (
     sharpness.status === 'blurry' ||
+    sharpness.status === 'unavailable' ||
     pose.status === 'strong_turn' ||
+    lighting.status === 'unavailable' ||
     (isSmallFace && (sharpness.status !== 'sharp' || lighting.status !== 'optimal'))
   ) {
     overall = 'low';
@@ -567,8 +619,8 @@ export function evaluatePortraitQuality(params: {
     overall === 'good'
       ? 'All key landmarks are visible with clear framing, focus, and lighting.'
       : overall === 'limited'
-        ? 'Usable landmark detection completed with minor quality limitations. Treat flagged estimates as approximate.'
-        : 'Landmarks were detected, but portrait quality limits reliability. Use these results as a rough guide and try a clearer frontal photo when possible.';
+        ? 'Usable landmark detection completed with minor quality limitations or unverified checks. Treat flagged estimates as approximate.'
+        : 'Landmarks were detected, but portrait quality or unavailable checks limit reliability. Use these results as a rough guide and try a clearer frontal photo when possible.';
 
   return {
     fatalError: null,

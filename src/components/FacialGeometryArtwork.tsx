@@ -1,6 +1,6 @@
 /**
  * Signature Mirelle facial geometry artwork, caliper rules, and pillar emblems.
- * Adapted to the porcelain (#FAF9F6), forest charcoal (#242522), and champagne bronze (#B99A72) palette.
+ * Adapted to the porcelain (var(--background)), forest charcoal (var(--text)), and champagne bronze (var(--accent)) palette.
  */
 
 export function ViewportBrackets({
@@ -37,7 +37,7 @@ export function ViewportBrackets({
 
 export function ContourProfileMark({
   className = 'w-28 h-36',
-  stroke = '#B99A72',
+  stroke = 'var(--accent)',
 }: {
   className?: string;
   stroke?: string;
@@ -87,7 +87,7 @@ export function ContourProfileMark({
 
 export function CaliperRule({
   className = 'w-full h-4',
-  color = '#B99A72',
+  color = 'var(--accent)',
 }: {
   className?: string;
   color?: string;

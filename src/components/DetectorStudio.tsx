@@ -14,7 +14,9 @@ import {
   Upload,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Disclosure } from '@/components/Disclosure';
 import {
   DetectorGuidancePanel,
@@ -27,8 +29,10 @@ import {
 } from '@/components/FacialGeometryArtwork';
 import { ImageValidationAlert } from '@/components/ImageValidationAlert';
 import { PortraitAnalysisViewer } from '@/components/PortraitAnalysisViewer';
+import { SectionBackdrop } from '@/components/SectionBackdrop';
 import { usePortrait } from '@/context/PortraitContext';
 import { FACE_SHAPE_MAP } from '@/data/faceShapes';
+import { drawFrameToCanvas } from '@/lib/imagePreprocessing';
 import {
   analyzePortraitFromFrames,
   analyzePortraitFromUrl,
@@ -71,22 +75,22 @@ const CAPTURE_FRAME_COUNT = 3; // frames per capture — median combination canc
 const CAPTURE_FRAME_INTERVAL_MS = 200; // ~200 ms between frames while the user holds still
 
 const ANALYSIS_STEPS: Array<{ id: AnalysisStage; label: string }> = [
-  { id: 'loading_model', label: 'Load model' },
-  { id: 'detecting_landmarks', label: 'Map 478 landmarks' },
-  { id: 'calculating_proportions', label: 'Calculate ratios' },
+  { id: 'loading_model', label: 'Load on-device model' },
+  { id: 'detecting_landmarks', label: 'Map 478 facial landmarks' },
+  { id: 'calculating_proportions', label: 'Calculate facial ratios' },
 ];
 
 const STAGE_COPY: Record<AnalysisStage, { title: string; detail: string }> = {
   loading_model: {
-    title: 'Loading on-device model…',
-    detail: 'Initializing MediaPipe Face Landmarker locally inside your browser.',
+    title: 'Loading the on-device model',
+    detail: 'Preparing MediaPipe Face Landmarker locally inside your browser.',
   },
   detecting_landmarks: {
-    title: 'Mapping facial landmarks…',
-    detail: 'Detecting 478 anatomical reference points across brow, cheek, nose, and jaw planes.',
+    title: 'Mapping facial landmarks',
+    detail: 'Tracing 478 anatomical points across brow, cheekbone, jaw, and chin planes.',
   },
   calculating_proportions: {
-    title: 'Calculating proportions…',
+    title: 'Calculating your proportions',
     detail: 'Normalizing width spans, vertical thirds, and jaw contour angles.',
   },
 };
@@ -100,6 +104,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function DetectorStudio() {
+  const router = useRouter();
   const { uploadedPhoto, setUploadedPhoto } = usePortrait();
 
   const [mode, setMode] = useState<'upload' | 'camera'>('upload');
@@ -160,6 +165,7 @@ export function DetectorStudio() {
   const cameraRequestIdRef = useRef(0);
   const fileRequestIdRef = useRef(0);
   const analysisRequestIdRef = useRef(0);
+  const analysisInFlightRef = useRef<number | null>(null);
 
   useEffect(() => {
     cameraActiveRef.current = cameraActive;
@@ -306,6 +312,7 @@ export function DetectorStudio() {
   useEffect(() => {
     return () => {
       analysisRequestIdRef.current += 1;
+      analysisInFlightRef.current = null;
       stopCamera();
     };
   }, [stopCamera]);
@@ -454,13 +461,7 @@ export function DetectorStudio() {
       const ctx = scratchCanvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
 
-      ctx.save();
-      if (isMirrored) {
-        ctx.translate(w, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(video, 0, 0, w, h);
-      ctx.restore();
+      drawFrameToCanvas(ctx, video, w, h, { mirrored: isMirrored });
 
       guidanceInFlightRef.current = true;
       try {
@@ -525,12 +526,28 @@ export function DetectorStudio() {
 
   const runAnalysis = useCallback(
     async (photo: UploadedPhotoState) => {
+      // One in-flight analysis at a time; repeated clicks must never cancel or duplicate work.
+      if (analysisInFlightRef.current !== null) return;
+
       const reqId = ++analysisRequestIdRef.current;
+      analysisInFlightRef.current = reqId;
+      let navigatingToResults = false;
+
       setAnalysisError(null);
       setIsAnalyzing(true);
       setAnalysisStage('loading_model');
 
       try {
+        // Paint the analysis overlay before the model work occupies the main thread.
+        await new Promise<void>((resolve) => {
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(() => resolve());
+          } else {
+            setTimeout(resolve, 0);
+          }
+        });
+        if (reqId !== analysisRequestIdRef.current) return;
+
         // Camera captures carry up to two extra frames for median stabilization;
         // uploads keep the original single-frame behaviour.
         const frameUrls = photo.analysisFrameUrls?.length
@@ -550,12 +567,16 @@ export function DetectorStudio() {
 
         if (reqId !== analysisRequestIdRef.current) return;
 
-        // Always remain on the Initial Analysis Summary card so every upload follows the same workflow
         setUploadedPhoto({
           ...photo,
           analysis: result,
         });
         setOverlayMode('measurements');
+
+        // Results reads the completed analysis from PortraitContext.
+        navigatingToResults = true;
+        router.prefetch('/results');
+        router.push('/results');
       } catch (err) {
         if (reqId !== analysisRequestIdRef.current) return;
 
@@ -577,12 +598,22 @@ export function DetectorStudio() {
         });
         setOverlayMode('original');
       } finally {
+        if (analysisInFlightRef.current === reqId) {
+          analysisInFlightRef.current = null;
+        }
         if (reqId === analysisRequestIdRef.current) {
-          setIsAnalyzing(false);
+          if (!navigatingToResults) {
+            setIsAnalyzing(false);
+          } else {
+            // Safety net: if navigation is interrupted, reveal the summary card instead of holding the overlay.
+            window.setTimeout(() => {
+              if (reqId === analysisRequestIdRef.current) setIsAnalyzing(false);
+            }, 5000);
+          }
         }
       }
     },
-    [setUploadedPhoto]
+    [router, setUploadedPhoto]
   );
 
   const loadImageDimensions = (url: string): Promise<{ width: number; height: number }> => {
@@ -620,6 +651,7 @@ export function DetectorStudio() {
 
     const requestId = ++fileRequestIdRef.current;
     analysisRequestIdRef.current += 1;
+    analysisInFlightRef.current = null;
     setIsAnalyzing(false);
     setIsProcessing(true);
 
@@ -962,13 +994,9 @@ export function DetectorStudio() {
             resolve(null);
             return;
           }
-          ctx.save();
-          if (facingMode === 'user') {
-            ctx.translate(canvas.width, 0);
-            ctx.scale(-1, 1);
-          }
-          ctx.drawImage(live, 0, 0, canvas.width, canvas.height);
-          ctx.restore();
+          drawFrameToCanvas(ctx, live, canvas.width, canvas.height, {
+            mirrored: facingMode === 'user',
+          });
           canvas.toBlob((blob) => {
             resolve(cameraRequestIdRef.current === captureSessionId ? blob : null);
           }, 'image/jpeg', 0.92);
@@ -1006,6 +1034,7 @@ export function DetectorStudio() {
         // Cancel any in-flight file load or analysis so stale results cannot overwrite this capture
         fileRequestIdRef.current += 1;
         analysisRequestIdRef.current += 1;
+        analysisInFlightRef.current = null;
 
         const previewUrl = URL.createObjectURL(primaryBlob);
         const analysisFrameUrls = blobs
@@ -1072,6 +1101,7 @@ export function DetectorStudio() {
     const wasCamera = uploadedPhoto?.source === 'camera';
     fileRequestIdRef.current += 1;
     analysisRequestIdRef.current += 1;
+    analysisInFlightRef.current = null;
     setIsProcessing(false);
     setIsAnalyzing(false);
     setValidationError(null);
@@ -1093,6 +1123,7 @@ export function DetectorStudio() {
   const handleRemove = () => {
     fileRequestIdRef.current += 1;
     analysisRequestIdRef.current += 1;
+    analysisInFlightRef.current = null;
     stopCamera();
     setIsProcessing(false);
     setIsAnalyzing(false);
@@ -1106,35 +1137,40 @@ export function DetectorStudio() {
   };
 
   const analysis = uploadedPhoto?.analysis ?? null;
-  const primaryProfile = analysis ? FACE_SHAPE_MAP[analysis.primaryShape] : null;
+  const primaryProfile = analysis?.primaryShape
+    ? FACE_SHAPE_MAP[analysis.primaryShape]
+    : null;
   const secondaryProfile =
-    analysis && analysis.secondaryShape ? FACE_SHAPE_MAP[analysis.secondaryShape] : null;
+    analysis?.secondaryShape ? FACE_SHAPE_MAP[analysis.secondaryShape] : null;
 
-  const activeStageIndex = ANALYSIS_STEPS.findIndex((s) => s.id === analysisStage);
+  const activeStageIndex = Math.max(
+    0,
+    ANALYSIS_STEPS.findIndex((s) => s.id === analysisStage)
+  );
 
   const statusTone =
     autoCapturePhase === 'countdown' || autoCapturePhase === 'capturing'
       ? {
-          dot: 'bg-[#B99A72]',
-          pill: 'bg-[#FAF9F6] text-[#242522]',
-          oval: 'border-[#E4CFAF]',
+          dot: 'bg-[var(--accent)]',
+          pill: 'bg-[var(--background)] text-[var(--text)]',
+          oval: 'border-[var(--accent)]',
         }
       : guidance.status === 'ready'
         ? {
-            dot: 'bg-[#B99A72]',
-            pill: 'bg-[#FAF9F6] text-[#242522]',
-            oval: 'border-[#E4CFAF]',
+            dot: 'bg-[var(--accent)]',
+            pill: 'bg-[var(--background)] text-[var(--text)]',
+            oval: 'border-[var(--accent)]',
           }
         : guidance.status === 'adjusting'
           ? {
-              dot: 'bg-[#D9A441]',
-              pill: 'bg-[#242522]/85 text-[#FAF9F6] border border-[#E4CFAF]/35',
-              oval: 'border-[#B99A72]/85',
+              dot: 'bg-[var(--accent)]',
+              pill: 'bg-[var(--text)]/85 text-[var(--background)] border border-[var(--accent)]/35',
+              oval: 'border-[var(--accent)]/85',
             }
           : {
-              dot: 'bg-[#9C9A93]',
-              pill: 'bg-[#242522]/80 text-[#FAF9F6]/90 border border-[#FAF9F6]/15',
-              oval: 'border-[#FAF9F6]/45',
+              dot: 'bg-[var(--text-muted)]',
+              pill: 'bg-[var(--text)]/80 text-[var(--background)]/90 border border-[var(--background)]/15',
+              oval: 'border-[var(--background)]/45',
             };
 
   const liveStatusLabel = !guidanceModelReady
@@ -1178,7 +1214,7 @@ export function DetectorStudio() {
       : null;
 
   return (
-    <div className="bg-[#FAF9F6]">
+    <div className="animate-page-enter bg-[var(--background)]">
       {/* Always-mounted file input so Replace Photo works from any stage */}
       <input
         ref={fileInputRef}
@@ -1190,20 +1226,21 @@ export function DetectorStudio() {
       />
 
       {/* Calm studio header */}
-      <section className="bg-[#F3F0EA]">
-        <div className="mx-auto max-w-[1280px] px-6 lg:px-10 py-9 lg:py-12">
+      <section className="relative overflow-hidden bg-[var(--surface)]">
+        <SectionBackdrop variant="banner" />
+        <div className="relative z-10 mx-auto max-w-[1280px] px-6 lg:px-10 py-9 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
             <div className="lg:col-span-8 space-y-3">
-              <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[#7A6142]">
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
                 Private Portrait Studio
               </p>
-              <h1 className="font-serif text-[clamp(2.3rem,4.2vw,3.5rem)] leading-[1.04] tracking-[-0.02em] text-[#242522]">
-                Frame your portrait <em className="italic text-[#B99A72]">in calm light</em>.
+              <h1 className="font-serif text-[clamp(2.3rem,4.2vw,3.5rem)] leading-[1.04] tracking-[-0.02em] text-[var(--text)]">
+                Frame your portrait <em className="italic text-[var(--accent)]">in calm light</em>.
               </h1>
             </div>
             <div className="lg:col-span-4 space-y-2.5">
-              <CaliperRule color="#B99A72" className="w-36 h-3" />
-              <p className="text-[14.5px] leading-relaxed text-[#565752]">
+              <CaliperRule color="var(--accent)" className="w-36 h-3" />
+              <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
                 Upload a front-facing photo or use guided live camera capture. Analysis stays privately on your device.
               </p>
             </div>
@@ -1214,7 +1251,7 @@ export function DetectorStudio() {
       {/* Main studio workspace */}
       <section className="mx-auto max-w-[1280px] px-6 lg:px-10 py-8 lg:py-12 space-y-8">
         {/* Stage indicator + Stage 1 method switcher */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-[#E5DFD5]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-[var(--border)]">
           <ol className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]" aria-label="Studio steps">
             {[
               { id: 1, label: 'Choose method' },
@@ -1228,19 +1265,19 @@ export function DetectorStudio() {
                   key={step.id}
                   className={`inline-flex items-center gap-2 ${
                     active
-                      ? 'text-[#242522] font-semibold'
+                      ? 'text-[var(--text)] font-semibold'
                       : complete
-                        ? 'text-[#7A6142]'
-                        : 'text-[#8C8B85]'
+                        ? 'text-[var(--accent-deep)]'
+                        : 'text-[var(--text-muted)]'
                   }`}
                 >
                   <span
                     className={`w-5 h-5 rounded-full text-[11px] tabular-nums inline-flex items-center justify-center ${
                       active
-                        ? 'bg-[#242522] text-[#FAF9F6]'
+                        ? 'bg-[var(--text)] text-[var(--background)]'
                         : complete
-                          ? 'bg-[#B99A72]/25 text-[#7A6142]'
-                          : 'bg-[#EAE5DC] text-[#6C6D67]'
+                          ? 'bg-[var(--accent)]/25 text-[var(--accent-deep)]'
+                          : 'bg-[var(--surface-strong)] text-[var(--text-muted)]'
                     }`}
                   >
                     {complete ? <Check className="w-3 h-3" strokeWidth={2.4} /> : step.id}
@@ -1253,7 +1290,7 @@ export function DetectorStudio() {
 
           {!uploadedPhoto && (
             <div
-              className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-full bg-[#F3F0EA] p-1 w-full sm:w-auto"
+              className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-full bg-[var(--surface)] p-1 w-full sm:w-auto"
               role="tablist"
               aria-label="Capture method"
             >
@@ -1262,10 +1299,10 @@ export function DetectorStudio() {
                 role="tab"
                 aria-selected={mode === 'upload'}
                 onClick={() => handleModeSwitch('upload')}
-                className={`justify-center min-h-[42px] px-4 sm:px-5 py-2.5 rounded-full text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242522] ${
+                className={`justify-center min-h-[42px] px-4 sm:px-5 py-2.5 rounded-full text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] ${
                   mode === 'upload'
-                    ? 'bg-[#242522] text-[#FAF9F6]'
-                    : 'text-[#565752] hover:text-[#242522]'
+                    ? 'bg-[var(--text)] text-[var(--background)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                 }`}
               >
                 <Upload className="w-4 h-4 shrink-0" strokeWidth={1.7} />
@@ -1276,10 +1313,10 @@ export function DetectorStudio() {
                 role="tab"
                 aria-selected={mode === 'camera'}
                 onClick={() => handleModeSwitch('camera')}
-                className={`justify-center min-h-[42px] px-4 sm:px-5 py-2.5 rounded-full text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242522] ${
+                className={`justify-center min-h-[42px] px-4 sm:px-5 py-2.5 rounded-full text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] ${
                   mode === 'camera'
-                    ? 'bg-[#242522] text-[#FAF9F6]'
-                    : 'text-[#565752] hover:text-[#242522]'
+                    ? 'bg-[var(--text)] text-[var(--background)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                 }`}
               >
                 <Camera className="w-4 h-4 shrink-0" strokeWidth={1.7} />
@@ -1300,19 +1337,19 @@ export function DetectorStudio() {
         {cameraError && (
           <div
             role="alert"
-            className="rounded-2xl border border-[#B99A72]/55 bg-[#F3F0EA] p-5 sm:p-6 text-[#242522]"
+            className="rounded-2xl border border-[var(--accent)]/55 bg-[var(--surface)] p-5 sm:p-6 text-[var(--text)]"
           >
             <div className="flex items-start gap-3">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#7A6142]" strokeWidth={1.8} />
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-deep)]" strokeWidth={1.8} />
               <div className="min-w-0 flex-1 space-y-2.5">
-                <p className="text-[14.5px] font-semibold text-[#242522]">
+                <p className="text-[14.5px] font-semibold text-[var(--text)]">
                   {cameraError.title}
                 </p>
-                <p className="text-[13.5px] leading-relaxed text-[#565752]">
+                <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
                   {cameraError.message}
                 </p>
                 {cameraError.instructions.length > 0 && (
-                  <ol className="list-decimal list-inside space-y-1 text-[13px] leading-relaxed text-[#242522]/85">
+                  <ol className="list-decimal list-inside space-y-1 text-[13px] leading-relaxed text-[var(--text)]/85">
                     {cameraError.instructions.map((step) => (
                       <li key={step}>{step}</li>
                     ))}
@@ -1333,7 +1370,7 @@ export function DetectorStudio() {
                   <button
                     type="button"
                     onClick={() => handleModeSwitch('upload')}
-                    className="btn-secondary bg-[#FAF9F6] px-5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"
+                    className="btn-secondary bg-[var(--background)] px-5 py-2.5 text-[13px] cursor-pointer whitespace-nowrap"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     Upload a Photo
@@ -1347,9 +1384,9 @@ export function DetectorStudio() {
         {errorMessage && (
           <div
             role="alert"
-            className="flex items-start gap-3 p-5 rounded-2xl border border-[#B99A72]/50 bg-[#F3F0EA] text-[#242522] text-[14px]"
+            className="flex items-start gap-3 p-5 rounded-2xl border border-[var(--accent)]/50 bg-[var(--surface)] text-[var(--text)] text-[14px]"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#7A6142]" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-deep)]" />
             <p>{errorMessage}</p>
           </div>
         )}
@@ -1376,7 +1413,7 @@ export function DetectorStudio() {
                     className="pointer-events-none absolute inset-4 sm:inset-6 rounded-2xl overflow-hidden"
                   >
                     <div className="w-full h-full relative">
-                      <div className="animate-scan-hairline absolute inset-x-0 top-0 h-[1.5px] bg-[#B99A72]" />
+                      <div className="animate-scan-hairline absolute inset-x-0 top-0 h-[1.5px] bg-[var(--accent)]" />
                     </div>
                   </div>
                 )}
@@ -1389,18 +1426,18 @@ export function DetectorStudio() {
                 <div
                   role="status"
                   aria-live="polite"
-                  className="p-7 sm:p-8 rounded-[24px] bg-[#242522] text-[#FAF9F6] space-y-6"
+                  className="p-7 sm:p-8 rounded-[24px] bg-[var(--text)] text-[var(--background)] space-y-6"
                 >
                   <div className="flex items-start gap-3.5">
-                    <Loader2 className="w-5 h-5 text-[#B99A72] animate-spin shrink-0 mt-1" />
+                    <Loader2 className="w-5 h-5 text-[var(--accent)] animate-spin shrink-0 mt-1" />
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B99A72]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                         Analyzing on-device
                       </p>
                       <h2 className="font-serif text-[26px] leading-tight">
                         {STAGE_COPY[analysisStage].title}
                       </h2>
-                      <p className="text-[13.5px] text-[#FAF9F6]/75 leading-relaxed">
+                      <p className="text-[13.5px] text-[var(--background)]/75 leading-relaxed">
                         {STAGE_COPY[analysisStage].detail}
                       </p>
                     </div>
@@ -1415,15 +1452,15 @@ export function DetectorStudio() {
                           <span
                             className={`block h-[2px] rounded-full transition-colors duration-300 ${
                               completed
-                                ? 'bg-[#B99A72]'
+                                ? 'bg-[var(--accent)]'
                                 : current
-                                  ? 'bg-[#FAF9F6]'
-                                  : 'bg-[#FAF9F6]/18'
+                                  ? 'bg-[var(--background)]'
+                                  : 'bg-[var(--background)]/18'
                             }`}
                           />
                           <span
                             className={`block truncate ${
-                              completed || current ? 'text-[#FAF9F6]' : 'text-[#FAF9F6]/45'
+                              completed || current ? 'text-[var(--background)]' : 'text-[var(--background)]/45'
                             }`}
                           >
                             {step.label}
@@ -1436,15 +1473,15 @@ export function DetectorStudio() {
               ) : analysisError ? (
                 <div
                   role="alert"
-                  className="p-7 sm:p-8 rounded-[24px] bg-[#242522] text-[#FAF9F6] space-y-5"
+                  className="p-7 sm:p-8 rounded-[24px] bg-[var(--text)] text-[var(--background)] space-y-5"
                 >
                   <div className="flex items-start gap-3.5">
-                    <AlertCircle className="w-5 h-5 text-[#B99A72] shrink-0 mt-1" />
+                    <AlertCircle className="w-5 h-5 text-[var(--accent)] shrink-0 mt-1" />
                     <div className="space-y-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B99A72]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                         Needs another photo
                       </p>
-                      <h2 className="font-serif text-[28px] leading-snug text-[#FAF9F6]">
+                      <h2 className="font-serif text-[28px] leading-snug text-[var(--background)]">
                         {analysisError.code === 'multiple_faces'
                           ? 'Multiple faces detected'
                           : analysisError.code === 'no_face'
@@ -1459,7 +1496,7 @@ export function DetectorStudio() {
                                     ? 'Face span is too small'
                                     : 'Analysis needs another try'}
                       </h2>
-                      <p className="text-[14px] leading-relaxed text-[#FAF9F6]/78">
+                      <p className="text-[14px] leading-relaxed text-[var(--background)]/78">
                         {analysisError.message}
                       </p>
                     </div>
@@ -1487,7 +1524,7 @@ export function DetectorStudio() {
                     <button
                       type="button"
                       onClick={handleChooseAnotherImage}
-                      className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full text-[13px] font-medium text-[#FAF9F6] bg-[#FAF9F6]/10 hover:bg-[#FAF9F6]/18 transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full text-[13px] font-medium text-[var(--background)] bg-[var(--background)]/10 hover:bg-[var(--background)]/18 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       Upload another
@@ -1495,71 +1532,74 @@ export function DetectorStudio() {
                     <button
                       type="button"
                       onClick={handleRemove}
-                      className="inline-flex items-center gap-1.5 px-3 py-3 rounded-full text-[13px] text-[#FAF9F6]/70 hover:text-[#FAF9F6] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-3 rounded-full text-[13px] text-[var(--background)]/70 hover:text-[var(--background)] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       Remove
                     </button>
                   </div>
                 </div>
-              ) : analysis && primaryProfile ? (
-                <div className="p-7 sm:p-8 rounded-[24px] bg-[#242522] text-[#FAF9F6] space-y-6">
+              ) : analysis ? (
+                <div className="p-7 sm:p-8 rounded-[24px] bg-[var(--text)] text-[var(--background)] space-y-6">
                   <div className="space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B99A72]">
-                      Analysis Complete
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                      {primaryProfile ? 'Analysis Complete' : 'Insufficient reliable measurements'}
                     </p>
-                    <h2 className="font-serif text-[34px] leading-none text-[#FAF9F6]">
-                      {primaryProfile.name}
+                    <h2 className="font-serif text-[34px] leading-none text-[var(--background)]">
+                      {primaryProfile ? primaryProfile.name : 'No definitive shape assigned'}
                       {secondaryProfile && (
-                        <span className="italic text-[#E4CFAF] font-normal text-[22px] block mt-1.5">
+                        <span className="italic text-[var(--accent)] font-normal text-[22px] block mt-1.5">
                           with {secondaryProfile.name} nuance
                         </span>
                       )}
                     </h2>
-                    <p className="text-[13px] text-[#E4CFAF]">
-                      {analysis.confidenceLevel === 'high'
-                        ? 'High'
-                        : analysis.confidenceLevel === 'moderate'
-                          ? 'Moderate'
-                          : 'Borderline'}{' '}
-                      geometry fit
+                    <p className="text-[13px] text-[var(--accent)]">
+                      {primaryProfile
+                        ? `${
+                            analysis.confidenceLevel === 'high'
+                              ? 'High'
+                              : analysis.confidenceLevel === 'moderate'
+                                ? 'Moderate'
+                                : 'Borderline'
+                          } shape-call confidence`
+                        : 'Measurements too limited for a shape call'}
                     </p>
                   </div>
 
-                  <p className="text-[14px] leading-relaxed text-[#FAF9F6]/80">
+                  <p className="text-[14px] leading-relaxed text-[var(--background)]/80">
                     {analysis.summary}
                   </p>
 
                   <dl className="grid grid-cols-2 gap-3 pt-1">
-                    <div className="rounded-xl bg-[#FAF9F6]/8 p-3.5">
-                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[#FAF9F6]/60">
+                    <div className="rounded-xl bg-[var(--background)]/8 p-3.5">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--background)]/60">
                         Height ÷ Width
                       </dt>
-                      <dd className="text-[20px] font-serif text-[#FAF9F6] tabular-nums mt-0.5">
+                      <dd className="text-[20px] font-serif text-[var(--background)] tabular-nums mt-0.5">
                         {analysis.measurements.faceHeightToWidthRatio}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-[#FAF9F6]/8 p-3.5">
-                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[#FAF9F6]/60">
+                    <div className="rounded-xl bg-[var(--background)]/8 p-3.5">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--background)]/60">
                         Forehead ÷ Cheek
                       </dt>
-                      <dd className="text-[20px] font-serif text-[#FAF9F6] tabular-nums mt-0.5">
+                      <dd className="text-[20px] font-serif text-[var(--background)] tabular-nums mt-0.5">
                         {analysis.measurements.foreheadToCheekboneRatio}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-[#FAF9F6]/8 p-3.5">
-                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[#FAF9F6]/60">
+                    <div className="rounded-xl bg-[var(--background)]/8 p-3.5">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--background)]/60">
                         Jaw ÷ Cheek
                       </dt>
-                      <dd className="text-[20px] font-serif text-[#FAF9F6] tabular-nums mt-0.5">
+                      <dd className="text-[20px] font-serif text-[var(--background)] tabular-nums mt-0.5">
                         {analysis.measurements.jawToCheekboneRatio}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-[#FAF9F6]/8 p-3.5">
-                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[#FAF9F6]/60">
+                    <div className="rounded-xl bg-[var(--background)]/8 p-3.5">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--background)]/60">
                         Thirds (U/M/L)
                       </dt>
-                      <dd className="text-[15px] font-medium text-[#FAF9F6] tabular-nums mt-1.5">
+                      <dd className="text-[15px] font-medium text-[var(--background)] tabular-nums mt-1.5">
                         {Math.round(analysis.measurements.verticalThirds.upper)}/
                         {Math.round(analysis.measurements.verticalThirds.middle)}/
                         {Math.round(analysis.measurements.verticalThirds.lower)}
@@ -1571,19 +1611,19 @@ export function DetectorStudio() {
                     (analysis.reliability?.unreliableMeasurements.length ?? 0) > 0) && (
                     <div
                       role="status"
-                      className="rounded-xl bg-[#B99A72]/15 p-4 space-y-2 text-[12.5px] text-[#F3E6D3]"
+                      className="rounded-xl bg-[var(--accent)]/15 p-4 space-y-2 text-[12.5px] text-[var(--accent)]"
                     >
                       {analysis.warnings.map((warning) => (
                         <p key={warning} className="flex items-start gap-2">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#E4CFAF]" />
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent)]" />
                           <span>{warning}</span>
                         </p>
                       ))}
                       {analysis.reliability &&
                         analysis.reliability.unreliableMeasurements.length > 0 && (
-                          <p className="pt-0.5 text-[#E4CFAF]/90">
+                          <p className="pt-0.5 text-[var(--accent)]/90">
                             Reduced reliability on:{' '}
-                            <span className="font-semibold text-[#FAF9F6]">
+                            <span className="font-semibold text-[var(--background)]">
                               {analysis.reliability.unreliableMeasurements
                                 .map((item) => item.label)
                                 .join(' · ')}
@@ -1604,7 +1644,7 @@ export function DetectorStudio() {
                     <button
                       type="button"
                       onClick={handleRetake}
-                      className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full text-[13px] font-medium text-[#FAF9F6] bg-[#FAF9F6]/10 hover:bg-[#FAF9F6]/18 transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full text-[13px] font-medium text-[var(--background)] bg-[var(--background)]/10 hover:bg-[var(--background)]/18 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       {uploadedPhoto.source === 'camera' ? 'Retake' : 'Replace Photo'}
@@ -1613,20 +1653,20 @@ export function DetectorStudio() {
                 </div>
               ) : (
                 /* Photo Ready review state — clear status + single obvious primary action */
-                <div className="p-7 sm:p-8 rounded-[24px] bg-[#F3F0EA] space-y-6">
+                <div className="p-7 sm:p-8 rounded-[24px] bg-[var(--surface)] space-y-6">
                   <div className="space-y-2.5">
-                    <p className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
-                      <span className="w-4 h-4 rounded-full bg-[#242522] text-[#E4CFAF] inline-flex items-center justify-center">
+                    <p className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
+                      <span className="w-4 h-4 rounded-full bg-[var(--text)] text-[var(--accent)] inline-flex items-center justify-center">
                         <Check className="w-2.5 h-2.5" strokeWidth={2.6} />
                       </span>
                       Photo Ready
                     </p>
-                    <h2 className="font-serif text-[30px] leading-tight text-[#242522]">
+                    <h2 className="font-serif text-[30px] leading-tight text-[var(--text)]">
                       {captureWarning
                         ? 'Ready to analyze with caution.'
                         : 'Your photo is ready for analysis.'}
                     </h2>
-                    <p className="text-[14.5px] leading-relaxed text-[#565752]">
+                    <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
                       {uploadedPhoto.source === 'camera'
                         ? 'Check that your full face is clear and straight on, then continue to measure your proportions.'
                         : 'Make sure your face is well lit and facing forward, then start your on-device analysis.'}
@@ -1636,9 +1676,9 @@ export function DetectorStudio() {
                   {captureWarning && (
                     <div
                       role="status"
-                      className="flex items-start gap-2.5 p-4 rounded-xl bg-[#FAF9F6] border border-[#B99A72]/45 text-[13px] leading-relaxed text-[#565752]"
+                      className="flex items-start gap-2.5 p-4 rounded-xl bg-[var(--background)] border border-[var(--accent)]/45 text-[13px] leading-relaxed text-[var(--text-secondary)]"
                     >
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#7A6142]" />
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-deep)]" />
                       <p>{captureWarning}</p>
                     </div>
                   )}
@@ -1647,6 +1687,7 @@ export function DetectorStudio() {
                     <button
                       type="button"
                       onClick={() => void runAnalysis(uploadedPhoto)}
+                      disabled={isAnalyzing}
                       className="group btn-primary w-full py-3.5 px-6 text-[14.5px] cursor-pointer whitespace-nowrap"
                     >
                       Analyze Photo
@@ -1661,7 +1702,7 @@ export function DetectorStudio() {
                             ? handleRetake
                             : handleChooseAnotherImage
                         }
-                        className="btn-secondary bg-[#FAF9F6] py-2.5 px-4 text-[13px] cursor-pointer whitespace-nowrap"
+                        className="btn-secondary bg-[var(--background)] py-2.5 px-4 text-[13px] cursor-pointer whitespace-nowrap"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         {uploadedPhoto.source === 'camera' ? 'Retake' : 'Replace Photo'}
@@ -1669,7 +1710,7 @@ export function DetectorStudio() {
                       <button
                         type="button"
                         onClick={handleRemove}
-                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-transparent text-[13px] font-medium text-[#565752] hover:text-[#242522] hover:bg-[#EAE5DC] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-transparent text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-strong)] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Remove
@@ -1699,12 +1740,12 @@ export function DetectorStudio() {
               onDrop={handleDrop}
               className={`relative px-8 py-14 lg:py-20 min-h-[420px] rounded-[26px] flex flex-col items-center justify-center text-center border-2 border-dashed transition-colors duration-200 ${
                 isDragging
-                  ? 'border-[#B99A72] bg-[#EAE5DC]'
-                  : 'border-[#E0D9CE] bg-[#F3F0EA] hover:border-[#B99A72]/75'
+                  ? 'border-[var(--accent)] bg-[var(--surface-strong)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)]/75'
               }`}
             >
               <ViewportBrackets
-                color={isDragging ? '#B99A72' : 'rgba(185, 154, 114, 0.45)'}
+                color={isDragging ? 'var(--accent)' : 'rgba(185, 154, 114, 0.45)'}
                 size={20}
               />
 
@@ -1714,22 +1755,22 @@ export function DetectorStudio() {
                   aria-live="polite"
                   className="space-y-4 flex flex-col items-center"
                 >
-                  <Loader2 className="w-8 h-8 text-[#B99A72] animate-spin" strokeWidth={1.6} />
-                  <p className="font-serif text-[28px] text-[#242522]">
+                  <Loader2 className="w-8 h-8 text-[var(--accent)] animate-spin" strokeWidth={1.6} />
+                  <p className="font-serif text-[28px] text-[var(--text)]">
                     Preparing your photo…
                   </p>
-                  <p className="text-[13.5px] text-[#565752]">
+                  <p className="text-[13.5px] text-[var(--text-secondary)]">
                     Checking format and dimensions locally inside your browser.
                   </p>
                 </div>
               ) : (
                 <div className="flex flex-col items-center max-w-md space-y-5">
-                  <ContourProfileMark stroke="#B99A72" className="w-24 h-30" />
+                  <ContourProfileMark stroke="var(--accent)" className="w-24 h-30" />
                   <div className="space-y-2">
-                    <h2 className="font-serif text-[32px] leading-tight text-[#242522]">
+                    <h2 className="font-serif text-[32px] leading-tight text-[var(--text)]">
                       {isDragging ? 'Drop your photo here' : 'Upload a front-facing photo'}
                     </h2>
-                    <p className="text-[14.5px] leading-relaxed text-[#565752]">
+                    <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
                       Drag and drop an image here, or choose one from your device.
                     </p>
                   </div>
@@ -1741,7 +1782,7 @@ export function DetectorStudio() {
                     <Upload className="w-4 h-4" strokeWidth={1.7} />
                     Select Photo
                   </button>
-                  <p className="text-[12.5px] text-[#6C6D67]">
+                  <p className="text-[12.5px] text-[var(--text-muted)]">
                     JPEG, PNG, or WebP · Up to 15 MB · Smaller photos accepted when your face is clear
                   </p>
                 </div>
@@ -1773,11 +1814,11 @@ export function DetectorStudio() {
                 },
               ].map((tip) => (
                 <div key={tip.index} className="space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142] tabular-nums">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)] tabular-nums">
                     {tip.index}
                   </p>
-                  <h3 className="text-[14.5px] font-semibold text-[#242522]">{tip.title}</h3>
-                  <p className="text-[13px] leading-relaxed text-[#565752]">{tip.text}</p>
+                  <h3 className="text-[14.5px] font-semibold text-[var(--text)]">{tip.title}</h3>
+                  <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">{tip.text}</p>
                 </div>
               ))}
             </div>
@@ -1786,13 +1827,13 @@ export function DetectorStudio() {
           /* STAGE 2B — Live camera workspace */
           <div className="space-y-6">
             {!cameraActive ? (
-              <div className="relative rounded-[26px] bg-[#242522] text-[#FAF9F6] px-8 py-16 lg:py-20 min-h-[420px] flex flex-col items-center justify-center text-center overflow-hidden">
+              <div className="relative rounded-[26px] bg-[var(--text)] text-[var(--background)] px-8 py-16 lg:py-20 min-h-[420px] flex flex-col items-center justify-center text-center overflow-hidden">
                 <ViewportBrackets color="rgba(185, 154, 114, 0.45)" size={20} />
-                <ContourProfileMark stroke="#B99A72" className="w-24 h-30 mb-6" />
-                <h2 className="font-serif text-[32px] leading-tight text-[#FAF9F6] mb-2">
+                <ContourProfileMark stroke="var(--accent)" className="w-24 h-30 mb-6" />
+                <h2 className="font-serif text-[32px] leading-tight text-[var(--background)] mb-2">
                   Live camera studio
                 </h2>
-                <p className="text-[14.5px] leading-relaxed text-[#FAF9F6]/76 max-w-md mb-7">
+                <p className="text-[14.5px] leading-relaxed text-[var(--background)]/76 max-w-md mb-7">
                   {!cameraSupported
                     ? 'Live camera access is unavailable in this browser or window. Switch to Upload a Photo to continue.'
                     : cameraPermissionState === 'denied'
@@ -1823,8 +1864,8 @@ export function DetectorStudio() {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
                 {/* Main camera preview (visual priority) */}
-                <div className="lg:col-span-7 xl:col-span-8 rounded-[26px] bg-[#242522] text-[#FAF9F6] overflow-hidden">
-                  <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-[#181917] overflow-hidden">
+                <div className="lg:col-span-7 xl:col-span-8 rounded-[26px] bg-[var(--text)] text-[var(--background)] overflow-hidden">
+                  <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-[var(--surface)] overflow-hidden">
                     <video
                       ref={videoRef}
                       autoPlay
@@ -1839,7 +1880,7 @@ export function DetectorStudio() {
                     {shutterFlash && (
                       <div
                         aria-hidden="true"
-                        className="absolute inset-0 bg-[#FAF9F6] pointer-events-none animate-shutter-flash z-20"
+                        className="absolute inset-0 bg-[var(--background)] pointer-events-none animate-shutter-flash z-20"
                       />
                     )}
 
@@ -1858,7 +1899,7 @@ export function DetectorStudio() {
                         <button
                           type="button"
                           onClick={handleSwitchCamera}
-                          className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#242522]/80 text-[#FAF9F6] text-[12px] font-medium hover:bg-[#242522] transition-colors cursor-pointer"
+                          className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--text)]/80 text-[var(--background)] text-[12px] font-medium hover:bg-[var(--text)] transition-colors cursor-pointer"
                           aria-label="Switch camera"
                         >
                           <SwitchCamera className="w-3.5 h-3.5" />
@@ -1889,7 +1930,7 @@ export function DetectorStudio() {
                               d="M 100 3 A 97 130 0 1 1 99.99 3 Z"
                               pathLength={100}
                               fill="none"
-                              stroke="#E4CFAF"
+                              stroke="var(--accent)"
                               strokeWidth="4"
                               strokeLinecap="round"
                               strokeDasharray={100}
@@ -1899,8 +1940,8 @@ export function DetectorStudio() {
                           )}
                         </svg>
 
-                        <span className="absolute left-1/2 top-4 bottom-4 w-px -translate-x-1/2 bg-[#FAF9F6]/18" />
-                        <span className="absolute top-[42%] left-4 right-4 h-px bg-[#FAF9F6]/18" />
+                        <span className="absolute left-1/2 top-4 bottom-4 w-px -translate-x-1/2 bg-[var(--background)]/18" />
+                        <span className="absolute top-[42%] left-4 right-4 h-px bg-[var(--background)]/18" />
 
                         {autoCapturePhase === 'countdown' && countdownValue !== null && (
                           <div
@@ -1910,7 +1951,7 @@ export function DetectorStudio() {
                           >
                             <span
                               key={countdownValue}
-                              className="w-20 h-20 rounded-full bg-[#242522]/78 border border-[#E4CFAF]/70 flex items-center justify-center font-serif text-[46px] leading-none text-[#FAF9F6] tabular-nums animate-countdown-tick"
+                              className="w-20 h-20 rounded-full bg-[var(--text)]/78 border border-[var(--accent)]/70 flex items-center justify-center font-serif text-[46px] leading-none text-[var(--background)] tabular-nums animate-countdown-tick"
                             >
                               {countdownValue}
                             </span>
@@ -1924,7 +1965,7 @@ export function DetectorStudio() {
                       <p
                         role="status"
                         aria-live="polite"
-                        className="px-4 py-2 rounded-full bg-[#242522]/85 text-[#FAF9F6] text-[13px] font-medium text-center max-w-[92%]"
+                        className="px-4 py-2 rounded-full bg-[var(--text)]/85 text-[var(--background)] text-[13px] font-medium text-center max-w-[92%]"
                       >
                         {liveInstructionMessage}
                       </p>
@@ -1932,7 +1973,7 @@ export function DetectorStudio() {
                   </div>
 
                   {/* Calm camera controls toolbar — single primary action */}
-                  <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 bg-[#242522]">
+                  <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 bg-[var(--text)]">
                     <div className="flex items-center gap-2.5">
                       <button
                         type="button"
@@ -1941,13 +1982,13 @@ export function DetectorStudio() {
                         aria-checked={autoCaptureEnabled}
                         className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                           autoCaptureEnabled
-                            ? 'bg-[#B99A72]/24 text-[#E4CFAF]'
-                            : 'bg-[#FAF9F6]/10 text-[#FAF9F6]/72 hover:text-[#FAF9F6]'
+                            ? 'bg-[var(--accent)]/24 text-[var(--accent)]'
+                            : 'bg-[var(--background)]/10 text-[var(--background)]/72 hover:text-[var(--background)]'
                         }`}
                       >
                         <span
                           className={`w-2 h-2 rounded-full transition-colors ${
-                            autoCaptureEnabled ? 'bg-[#E4CFAF]' : 'bg-[#FAF9F6]/40'
+                            autoCaptureEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--background)]/40'
                           }`}
                         />
                         Auto-capture {autoCaptureEnabled ? 'on' : 'off'}
@@ -1956,7 +1997,7 @@ export function DetectorStudio() {
                       <button
                         type="button"
                         onClick={stopCamera}
-                        className="min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] text-[#FAF9F6]/75 hover:text-[#FAF9F6] hover:bg-[#FAF9F6]/10 transition-colors cursor-pointer whitespace-nowrap"
+                        className="min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] text-[var(--background)]/75 hover:text-[var(--background)] hover:bg-[var(--background)]/10 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         Stop camera
                       </button>
@@ -1981,7 +2022,7 @@ export function DetectorStudio() {
                         type="button"
                         onClick={() => captureSnapshot(true)}
                         disabled={isProcessing}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium text-[#FAF9F6] bg-[#FAF9F6]/14 hover:bg-[#FAF9F6]/22 transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium text-[var(--background)] bg-[var(--background)]/14 hover:bg-[var(--background)]/22 transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                       >
                         <Camera className="w-4 h-4" />
                         Capture Manually
@@ -2007,11 +2048,11 @@ export function DetectorStudio() {
         )}
 
         {/* Level 2 privacy assurance + Level 3 expandable technical details */}
-        <div className="space-y-3 pt-4 border-t border-[#E5DFD5]">
-          <div className="flex items-start gap-3 text-[13.5px] leading-relaxed text-[#565752]">
-            <ShieldCheck className="w-4 h-4 text-[#7A6142] shrink-0 mt-0.5" strokeWidth={1.7} />
+        <div className="space-y-3 pt-4 border-t border-[var(--border)]">
+          <div className="flex items-start gap-3 text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+            <ShieldCheck className="w-4 h-4 text-[var(--accent-deep)] shrink-0 mt-0.5" strokeWidth={1.7} />
             <p>
-              <span className="font-semibold text-[#242522]">On-device privacy.</span>{' '}
+              <span className="font-semibold text-[var(--text)]">On-device privacy.</span>{' '}
               Your camera feed and uploaded photo stay in temporary browser tab memory and are cleared when you remove the image or close the page.
             </p>
           </div>
@@ -2021,31 +2062,31 @@ export function DetectorStudio() {
             subtitle="Camera info, landmark detection, and accuracy notes"
             variant="light"
             className="rounded-2xl overflow-hidden"
-            contentClassName="p-5 space-y-4 text-[13.5px] leading-[1.66] text-[#565752]"
+            contentClassName="p-5 space-y-4 text-[13.5px] leading-[1.66] text-[var(--text-secondary)]"
           >
             <p>
               Mirelle runs MediaPipe Face Landmarker directly inside your browser to map 478 facial landmarks for proportion ratios (height-to-width, forehead/cheek/jaw balance, and vertical thirds). Live framing checks run continuously for centering, distance, head angle, visibility, lighting, and sharpness before automatic capture starts. Each capture records three frames about a fifth of a second apart and combines them to steady the measurements.
             </p>
 
             {(uploadedPhoto || cameraActive) && (
-              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 rounded-xl bg-[#F3F0EA] p-4 text-[12.5px]">
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 rounded-xl bg-[var(--surface)] p-4 text-[12.5px]">
                 {uploadedPhoto && (
                   <>
                     <div className="min-w-0">
-                      <dt className="text-[#6C6D67]">Source</dt>
-                      <dd className="font-medium text-[#242522] truncate">
+                      <dt className="text-[var(--text-muted)]">Source</dt>
+                      <dd className="font-medium text-[var(--text)] truncate">
                         {uploadedPhoto.source === 'camera' ? 'Live camera' : uploadedPhoto.fileName}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#6C6D67]">Dimensions</dt>
-                      <dd className="font-medium text-[#242522] tabular-nums">
+                      <dt className="text-[var(--text-muted)]">Dimensions</dt>
+                      <dd className="font-medium text-[var(--text)] tabular-nums">
                         {uploadedPhoto.width} × {uploadedPhoto.height} px
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#6C6D67]">File size</dt>
-                      <dd className="font-medium text-[#242522] tabular-nums">
+                      <dt className="text-[var(--text-muted)]">File size</dt>
+                      <dd className="font-medium text-[var(--text)] tabular-nums">
                         {formatBytes(uploadedPhoto.sizeBytes)}
                       </dd>
                     </div>
@@ -2054,20 +2095,20 @@ export function DetectorStudio() {
                 {cameraActive && (
                   <>
                     <div>
-                      <dt className="text-[#6C6D67]">Camera mode</dt>
-                      <dd className="font-medium text-[#242522] capitalize">
+                      <dt className="text-[var(--text-muted)]">Camera mode</dt>
+                      <dd className="font-medium text-[var(--text)] capitalize">
                         {facingMode === 'user' ? 'Front (mirrored)' : 'Rear'}
                       </dd>
                     </div>
                     {videoResolution && (
                       <div>
-                        <dt className="text-[#6C6D67]">Stream size</dt>
-                        <dd className="font-medium text-[#242522] tabular-nums">{videoResolution}</dd>
+                        <dt className="text-[var(--text-muted)]">Stream size</dt>
+                        <dd className="font-medium text-[var(--text)] tabular-nums">{videoResolution}</dd>
                       </div>
                     )}
                     <div>
-                      <dt className="text-[#6C6D67]">Devices detected</dt>
-                      <dd className="font-medium text-[#242522] tabular-nums">
+                      <dt className="text-[var(--text-muted)]">Devices detected</dt>
+                      <dd className="font-medium text-[var(--text)] tabular-nums">
                         {videoDevices.length || 1}
                       </dd>
                     </div>
@@ -2076,12 +2117,165 @@ export function DetectorStudio() {
               </dl>
             )}
 
-            <p className="text-[12.5px] text-[#6C6D67]">
+            <p className="text-[12.5px] text-[var(--text-muted)]">
               Limitations: 2D photos are affected by lens perspective, head tilt, hair covering temples, eyewear frames, and uneven lighting. Separate Virtual Try-On previews only send a photo once to Google Gemini after your explicit consent and never store it.
             </p>
           </Disclosure>
         </div>
       </section>
+
+      {isAnalyzing &&
+        uploadedPhoto &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6">
+            <div
+              aria-hidden="true"
+              className="animate-overlay-in absolute inset-0 bg-[var(--background)]/78 backdrop-blur-md"
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Analyzing your portrait"
+              aria-busy="true"
+              className="animate-dialog-in relative w-full max-w-[820px] overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-float)]"
+            >
+              <div className="grid md:grid-cols-[0.88fr_1.12fr]">
+                {/* Portrait preview with live scan hairline */}
+                <div className="relative hidden min-h-[380px] overflow-hidden bg-[var(--surface-strong)] md:block">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={uploadedPhoto.previewUrl}
+                    alt=""
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-[linear-gradient(to_top,var(--background)_0%,transparent_38%,rgba(8,8,8,0.18)_100%)]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-5 rounded-[18px] border border-[var(--accent)]/35"
+                  >
+                    <span className="absolute left-3 top-3 h-4 w-4 border-l border-t border-[var(--accent)]" />
+                    <span className="absolute right-3 top-3 h-4 w-4 border-r border-t border-[var(--accent)]" />
+                    <span className="absolute bottom-3 left-3 h-4 w-4 border-b border-l border-[var(--accent)]" />
+                    <span className="absolute bottom-3 right-3 h-4 w-4 border-b border-r border-[var(--accent)]" />
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="animate-scan-hairline absolute inset-x-6 top-5 h-px bg-[var(--accent)] shadow-[0_0_16px_var(--accent)]"
+                  />
+                  <div className="absolute inset-x-5 bottom-5 flex items-center justify-between gap-3 text-[11px] font-medium text-[#FAF9F6]">
+                    <span className="truncate rounded-full bg-[rgba(8,8,8,0.55)] px-3 py-1.5 backdrop-blur-sm">
+                      {uploadedPhoto.fileName}
+                    </span>
+                    <span className="shrink-0 rounded-full bg-[rgba(8,8,8,0.55)] px-3 py-1.5 tabular-nums backdrop-blur-sm">
+                      {uploadedPhoto.width} × {uploadedPhoto.height}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Real stage progress, driven only by landmark pipeline callbacks */}
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="space-y-7 p-7 sm:p-9"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
+                        On-device analysis
+                      </p>
+                      <h2 className="font-serif text-[28px] leading-[1.08] text-[var(--text)] sm:text-[34px]">
+                        {STAGE_COPY[analysisStage].title}
+                      </h2>
+                      <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                        {STAGE_COPY[analysisStage].detail}
+                      </p>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--accent)]/45 bg-[var(--background)] text-[var(--accent-deep)]"
+                    >
+                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.8} />
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex gap-1.5" aria-hidden="true">
+                      {ANALYSIS_STEPS.map((step, idx) => (
+                        <span
+                          key={step.id}
+                          className={`analysis-segment h-[3px] flex-1 rounded-full ${
+                            idx < activeStageIndex
+                              ? 'bg-[var(--accent)]'
+                              : idx === activeStageIndex
+                                ? 'analysis-segment-active bg-[var(--accent)]/35'
+                                : 'bg-[var(--border)]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] tabular-nums">
+                      Step {activeStageIndex + 1} of {ANALYSIS_STEPS.length}
+                    </p>
+                  </div>
+
+                  <ol className="space-y-2">
+                    {ANALYSIS_STEPS.map((step, idx) => {
+                      const done = idx < activeStageIndex;
+                      const currentStep = idx === activeStageIndex;
+                      return (
+                        <li
+                          key={step.id}
+                          className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-[13.5px] ${
+                            currentStep
+                              ? 'border border-[var(--accent)]/45 bg-[var(--background)] text-[var(--text)]'
+                              : 'border border-transparent text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                              done
+                                ? 'bg-[var(--accent)] text-[var(--background)]'
+                                : currentStep
+                                  ? 'bg-[var(--text)] text-[var(--background)]'
+                                  : 'bg-[var(--surface-strong)] text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {done ? (
+                              <Check className="h-3 w-3" strokeWidth={2.6} />
+                            ) : currentStep ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              idx + 1
+                            )}
+                          </span>
+                          <span className="font-medium">{step.label}</span>
+                          {currentStep && (
+                            <span className="ml-auto text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
+                              Working
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+
+                  <div className="flex items-start gap-2.5 border-t border-[var(--border)] pt-4 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                    <ShieldCheck className="mt-px h-4 w-4 shrink-0 text-[var(--accent-deep)]" strokeWidth={1.7} />
+                    <p>
+                      MediaPipe Face Landmarker runs inside this browser tab. Your photo is never
+                      uploaded.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

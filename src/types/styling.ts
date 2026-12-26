@@ -108,7 +108,7 @@ export type AnalysisErrorCode =
 export interface LightingAssessment {
   meanLuma: number;
   leftRightDiff: number;
-  status: 'optimal' | 'dim' | 'bright' | 'uneven';
+  status: 'optimal' | 'dim' | 'bright' | 'uneven' | 'unavailable';
   note: string;
 }
 
@@ -122,7 +122,7 @@ export interface PoseAssessment {
 export interface SharpnessAssessment {
   /** Discrete Laplacian variance inside the face region (higher = sharper). */
   score: number;
-  status: 'sharp' | 'soft' | 'blurry';
+  status: 'sharp' | 'soft' | 'blurry' | 'unavailable';
   note: string;
 }
 
@@ -133,7 +133,7 @@ export interface UnreliableMeasurementNote {
     | 'cheekbone_width'
     | 'jaw_width'
     | 'chin_taper'
-    | 'jaw_angle'
+    | 'lower_face_contour_angle'
     | 'vertical_thirds';
   label: string;
   reason: string;
@@ -146,7 +146,7 @@ export interface MeasurementReliability {
   croppedEdges: Array<'top' | 'bottom' | 'left' | 'right'>;
   outOfFrameRatio: number;
   isSmallFace: boolean;
-  sharpnessStatus: 'sharp' | 'soft' | 'blurry';
+  sharpnessStatus: 'sharp' | 'soft' | 'blurry' | 'unavailable';
   unreliableMeasurements: UnreliableMeasurementNote[];
   summaryNote: string;
 }
@@ -176,25 +176,39 @@ export interface FacialMeasurementAnchors {
 }
 
 export interface FacialMeasurements {
-  /** Landmark 10 (upper forehead) to 152 (chin apex) ÷ bizygomatic cheek width. */
+  /**
+   * Landmark #10 (upper forehead mesh boundary, below the scalp hairline — not
+   * a hairline landmark) to #152 (chin apex) ÷ fixed bizygomatic span #234–#454.
+   */
   faceHeightToWidthRatio: number;
-  /** Forehead temple span ÷ bizygomatic cheek width. */
+  /** Fixed frontotemporal span #54–#284 (below the hairline) ÷ fixed cheek span #234–#454. */
   foreheadToCheekboneRatio: number;
-  /** Jaw corner span (gonion) ÷ bizygomatic cheek width. */
+  /** Jaw contour span #172–#397 ÷ fixed bizygomatic span #234–#454. */
   jawToCheekboneRatio: number;
-  /** Forehead temple span ÷ jaw corner span. */
+  /**
+   * Fixed forehead span ÷ jaw contour span. Algebraically equal to
+   * foreheadToCheekboneRatio ÷ jawToCheekboneRatio (apart from rounding), so
+   * these three width ratios are correlated rather than independent.
+   */
   foreheadToJawRatio: number;
-  /** Lower chin base span ÷ jaw corner span. */
+  /** Lower chin-base span #149–#378 ÷ jaw contour span #172–#397. */
   chinTaperRatio: number;
-  /** Mean gonial angle (cheek → jaw corner → chin tip) in degrees. */
-  jawAngleDeg: number;
-  /** Percentage breakdown summing to ~100 from forehead top → brow → nose base → chin. */
+  /**
+   * Bilateral mean angle cheek (#234/#454) → jaw contour corner (#172/#397) →
+   * chin apex (#152), in degrees. This is a lower-face contour angle, not a
+   * clinical gonial angle; null when geometry is degenerate/unavailable.
+   */
+  lowerFaceContourAngleDeg: number | null;
+  /**
+   * Percentage breakdown summing to ~100 from upper-forehead landmark #10
+   * (below the scalp hairline) → glabella #9 → nose base #2 → chin #152.
+   */
   verticalThirds: {
     upper: number;
     middle: number;
     lower: number;
   };
-  /** Lower face height (nose base → chin) ÷ upper face height (forehead top → brow). */
+  /** Lower face height (#2 → #152) ÷ upper forehead section (#10 → #9, not hairline-to-brow). */
   lowerToUpperRatio: number;
   /** Normalized 0–100 bar lengths scaled relative to the widest horizontal plane / reference span. */
   normalizedBars: {
@@ -209,11 +223,26 @@ export interface FacialMeasurements {
 
 export interface ShapeScoreBreakdown {
   shapeId: FaceShapeId;
-  /** Relative geometric affinity score (0–100). Higher means closer to that prototype in landmark space. */
+  /**
+   * Relative geometric compatibility score (0–100) against this shape
+   * prototype. Not a probability; scores do not sum to 100.
+   */
   score: number;
   /** Weighted distance in feature space (lower is closer). */
   distance: number;
   reasons: string[];
+}
+
+export interface FaceResolutionMetrics {
+  originalImageWidth: number;
+  originalImageHeight: number;
+  /** Actual canvas dimensions passed to MediaPipe (downscaled to a max side of 1024). */
+  inferenceWidth: number;
+  inferenceHeight: number;
+  /** Face bounding box in original image pixels, kept for reference and overlays. */
+  originalFaceBox: FaceBoundingBox;
+  /** Face bounding box in inference-canvas pixels — the detail MediaPipe actually saw. */
+  effectiveFaceBox: FaceBoundingBox;
 }
 
 export interface FaceAnalysisResult {
@@ -223,12 +252,16 @@ export interface FaceAnalysisResult {
   imageWidth: number;
   imageHeight: number;
   faceBox: FaceBoundingBox;
+  faceResolution: FaceResolutionMetrics;
   landmarks: NormalizedLandmarkPoint[];
   measurements: FacialMeasurements;
-  primaryShape: FaceShapeId;
+  primaryShape: FaceShapeId | null;
   secondaryShape: FaceShapeId | null;
   confidenceLevel: 'high' | 'moderate' | 'borderline';
-  /** Derived transparently from feature-space fit and margin between top two shapes (never a beauty score). */
+  /**
+   * Evidence-confidence index (24–95) for the shape call, aligned to
+   * confidenceLevel bands. Not a probability; see CONFIDENCE_SCORE_BANDS.
+   */
   confidenceScore: number;
   summary: string;
   classificationReasons: string[];
@@ -435,7 +468,7 @@ export interface PersonalizedStylingPlan {
       foreheadToCheekbone: number;
       jawToCheekbone: number;
       foreheadToJaw: number;
-      jawAngleDeg: number;
+      lowerFaceContourAngleDeg: number | null;
       thirds: { upper: number; middle: number; lower: number };
     } | null;
     primaryShape: FaceShapeId | null;

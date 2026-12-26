@@ -89,7 +89,7 @@ function PillGroup<T extends string>({
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
         {label}
       </p>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
@@ -101,10 +101,10 @@ function PillGroup<T extends string>({
               type="button"
               aria-pressed={active}
               onClick={() => onSelect(opt.value)}
-              className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242522] ${
+              className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] ${
                 active
-                  ? 'bg-[#242522] text-[#FAF9F6]'
-                  : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522] hover:bg-[#EAE5DC]'
+                  ? 'bg-[var(--text)] text-[var(--background)]'
+                  : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-strong)]'
               }`}
             >
               {opt.label}
@@ -112,7 +112,7 @@ function PillGroup<T extends string>({
           );
         })}
       </div>
-      {note && <p className="text-[11.5px] leading-snug text-[#6C6D67]">{note}</p>}
+      {note && <p className="text-[11.5px] leading-snug text-[var(--text-muted)]">{note}</p>}
     </div>
   );
 }
@@ -143,12 +143,12 @@ export function StylingPreferencesBar({
   return (
     <section
       aria-label="Personal styling preferences"
-      className={`rounded-[24px] bg-[#F3F0EA] ${compact ? 'p-5 sm:p-6 space-y-4' : 'p-6 sm:p-8 space-y-6'}`}
+      className={`rounded-[24px] bg-[var(--surface)] ${compact ? 'p-5 sm:p-6 space-y-4' : 'p-6 sm:p-8 space-y-6'}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <SlidersHorizontal className="w-4 h-4 text-[#7A6142]" strokeWidth={1.8} />
-          <h3 className={`font-serif text-[#242522] leading-none ${compact ? 'text-[22px]' : 'text-[26px]'}`}>
+          <SlidersHorizontal className="w-4 h-4 text-[var(--accent-deep)]" strokeWidth={1.8} />
+          <h3 className={`font-serif text-[var(--text)] leading-none ${compact ? 'text-[22px]' : 'text-[26px]'}`}>
             {heading}
           </h3>
         </div>
@@ -157,7 +157,7 @@ export function StylingPreferencesBar({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF9F6] text-[12px] font-medium text-[#7A6142] hover:text-[#242522] hover:bg-[#EAE5DC] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--background)] text-[12px] font-medium text-[var(--accent-deep)] hover:text-[var(--text)] hover:bg-[var(--surface-strong)] transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             Reset preferences

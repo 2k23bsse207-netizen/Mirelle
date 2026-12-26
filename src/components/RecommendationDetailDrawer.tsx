@@ -71,15 +71,15 @@ export function RecommendationDetailDrawer({
         type="button"
         aria-label="Close recommendation details"
         onClick={onClose}
-        className="absolute inset-0 bg-[#242522]/45 backdrop-blur-[2px] cursor-pointer"
+        className="absolute inset-0 bg-[var(--text)]/45 backdrop-blur-[2px] cursor-pointer"
       />
 
       {/* Panel */}
-      <div className="relative z-10 w-full max-w-[540px] h-full bg-[#FAF9F6] text-[#242522] shadow-2xl overflow-y-auto flex flex-col">
+      <div className="relative z-10 w-full max-w-[540px] h-full bg-[var(--background)] text-[var(--text)] shadow-2xl overflow-y-auto flex flex-col">
         {/* Sticky header */}
-        <div className="sticky top-0 z-20 bg-[#FAF9F6]/95 backdrop-blur-sm border-b border-[#EAE5DC] px-6 py-4 flex items-center justify-between gap-4">
+        <div className="sticky top-0 z-20 bg-[var(--background)]/95 backdrop-blur-sm border-b border-[var(--surface-strong)] px-6 py-4 flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7A6142]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
               {recommendation.category === 'hairstyle'
                 ? 'Hairstyle Recommendation'
                 : recommendation.category === 'eyewear'
@@ -88,7 +88,7 @@ export function RecommendationDetailDrawer({
             </p>
             <h2
               id="rec-drawer-title"
-              className="font-serif text-[26px] leading-tight text-[#242522] truncate"
+              className="font-serif text-[26px] leading-tight text-[var(--text)] truncate"
             >
               {title}
             </h2>
@@ -98,7 +98,7 @@ export function RecommendationDetailDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close details"
-            className="w-10 h-10 shrink-0 rounded-full bg-[#F3F0EA] hover:bg-[#EAE5DC] flex items-center justify-center text-[#242522] transition-colors cursor-pointer"
+            className="w-10 h-10 shrink-0 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-strong)] flex items-center justify-center text-[var(--text)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -126,23 +126,23 @@ export function RecommendationDetailDrawer({
           )}
 
           {/* Compatibility readout */}
-          <div className="rounded-2xl bg-[#242522] text-[#FAF9F6] p-5 flex items-center justify-between gap-4">
+          <div className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-5 flex items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-[12px] font-medium text-[#E4CFAF]">
+              <p className="text-[12px] font-medium text-[var(--accent)]">
                 {hasRealAnalysis ? 'Heuristic Fit Guide' : 'Reference Preview'}
               </p>
               <p className="font-serif text-[24px] leading-none">
                 {recommendation.matchTier}
               </p>
-              <p className="text-[11.5px] text-[#FAF9F6]/70">
+              <p className="text-[11.5px] text-[var(--background)]/70">
                 Rule-based proportion guide — not a probability or physical-fit guarantee.
               </p>
             </div>
             <div className="text-right shrink-0">
-              <p className="font-serif text-[40px] leading-none text-[#E4CFAF] tabular-nums">
+              <p className="font-serif text-[40px] leading-none text-[var(--accent)] tabular-nums">
                 {hasRealAnalysis ? recommendation.compatibilityScore : '—'}
               </p>
-              <p className="text-[11px] text-[#FAF9F6]/62 mt-1">
+              <p className="text-[11px] text-[var(--background)]/62 mt-1">
                 {hasRealAnalysis ? 'out of 100' : 'no photo yet'}
               </p>
             </div>
@@ -150,23 +150,23 @@ export function RecommendationDetailDrawer({
 
           {/* Why it suits */}
           <div className="space-y-2">
-            <h3 className="font-serif text-[22px] text-[#242522]">
+            <h3 className="font-serif text-[22px] text-[var(--text)]">
               Why it suits {hasRealAnalysis ? 'your proportions' : 'balanced silhouettes'}
             </h3>
-            <p className="text-[14.5px] leading-relaxed text-[#565752]">
+            <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
               {recommendation.whyItSuits}
             </p>
-            <p className="text-[12.5px] text-[#7A6142]">
+            <p className="text-[12.5px] text-[var(--accent-deep)]">
               Traditional silhouette fit: {bestForText}
             </p>
           </div>
 
           {/* Expected visual effect */}
           <div className="space-y-1.5">
-            <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+            <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
               Visual effect
             </h3>
-            <p className="text-[14px] leading-relaxed text-[#565752]">
+            <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
               {recommendation.expectedEffect}
             </p>
           </div>
@@ -183,20 +183,20 @@ export function RecommendationDetailDrawer({
                 {recommendation.influencedBy.map((inf, idx) => (
                   <li key={`${inf.metric}-${idx}`} className="flex items-start gap-2.5">
                     {inf.impact === 'positive' ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#7A6142] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[var(--accent-deep)] shrink-0 mt-0.5" />
                     ) : inf.impact === 'caution' ? (
-                      <AlertTriangle className="w-4 h-4 text-[#9A5B2A] shrink-0 mt-0.5" />
+                      <AlertTriangle className="w-4 h-4 text-[var(--accent-deep)] shrink-0 mt-0.5" />
                     ) : (
-                      <Info className="w-4 h-4 text-[#6C6D67] shrink-0 mt-0.5" />
+                      <Info className="w-4 h-4 text-[var(--text-muted)] shrink-0 mt-0.5" />
                     )}
                     <div className="space-y-0.5">
-                      <p className="font-medium text-[#242522]">
+                      <p className="font-medium text-[var(--text)]">
                         {inf.metric}{' '}
-                        <span className="font-normal text-[#7A6142] tabular-nums">
+                        <span className="font-normal text-[var(--accent-deep)] tabular-nums">
                           ({inf.value})
                         </span>
                       </p>
-                      <p className="text-[#565752] leading-snug">{inf.note}</p>
+                      <p className="text-[var(--text-secondary)] leading-snug">{inf.note}</p>
                     </div>
                   </li>
                 ))}
@@ -221,27 +221,27 @@ export function RecommendationDetailDrawer({
                   const hairItem = recommendation.item as HairstyleRecommendation;
                   return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Fringe</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.fringeGuidance}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Fringe</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.fringeGuidance}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Parting</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.partingGuidance}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Parting</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.partingGuidance}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Volume</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.volumeGuidance}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Volume</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.volumeGuidance}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Care &amp; Texture</p>
-                        <p className="text-[#242522] leading-relaxed capitalize">
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Care &amp; Texture</p>
+                        <p className="text-[var(--text)] leading-relaxed capitalize">
                           {attrs.maintenance} upkeep · {attrs.textures.join(', ')}
                         </p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1 sm:col-span-2">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Style Directions</p>
-                        <p className="text-[#242522] leading-relaxed capitalize">
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1 sm:col-span-2">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Style Directions</p>
+                        <p className="text-[var(--text)] leading-relaxed capitalize">
                           {hairItem.styleDirections.join(' · ')}
                         </p>
                       </div>
@@ -254,42 +254,42 @@ export function RecommendationDetailDrawer({
                   const frameItem = recommendation.item as EyewearRecommendation;
                   return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Frame Width</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.fit.frameWidth}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Frame Width</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.fit.frameWidth}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Lens Dimensions</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.fit.lensDimensions}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Lens Dimensions</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.fit.lensDimensions}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Bridge Fit</p>
-                        <p className="text-[#242522] leading-relaxed">{frameItem.bridgeFit}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Bridge Fit</p>
+                        <p className="text-[var(--text)] leading-relaxed">{frameItem.bridgeFit}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Temple Length</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.fit.templeLength}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Temple Length</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.fit.templeLength}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Rim Thickness</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.fit.rimThickness}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Rim Thickness</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.fit.rimThickness}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Visual Weight</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.fit.visualWeight}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Visual Weight</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.fit.visualWeight}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1 sm:col-span-2">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Best Proportions &amp; Directions</p>
-                        <p className="text-[#242522] leading-relaxed">
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1 sm:col-span-2">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Best Proportions &amp; Directions</p>
+                        <p className="text-[var(--text)] leading-relaxed">
                           {attrs.fit.bestProportions}{' '}
-                          <span className="text-[#7A6142] capitalize">
+                          <span className="text-[var(--accent-deep)] capitalize">
                             ({frameItem.styleDirections.join(' · ')})
                           </span>
                         </p>
                       </div>
-                      <div className="rounded-xl bg-[#FAF9F6] border border-[#E5DFD5] p-4 space-y-1 sm:col-span-2">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Aesthetic compatibility vs. physical fit</p>
-                        <p className="text-[#565752] leading-relaxed">{attrs.fit.physicalFitNote}</p>
+                      <div className="rounded-xl bg-[var(--background)] border border-[var(--border)] p-4 space-y-1 sm:col-span-2">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Aesthetic compatibility vs. physical fit</p>
+                        <p className="text-[var(--text-secondary)] leading-relaxed">{attrs.fit.physicalFitNote}</p>
                       </div>
                     </div>
                   );
@@ -299,21 +299,21 @@ export function RecommendationDetailDrawer({
                   const attrs = BEARD_ATTRIBUTES[recommendation.item.id];
                   return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Length Range</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.lengthMm} · {attrs.maintenance} upkeep</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Length Range</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.lengthMm} · {attrs.maintenance} upkeep</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Jawline Enhancement</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.jawEnhancement}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Jawline Enhancement</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.jawEnhancement}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Chin Coverage</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.chinCoverage}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Chin Coverage</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.chinCoverage}</p>
                       </div>
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[#7A6142] font-semibold">Cheek Coverage</p>
-                        <p className="text-[#242522] leading-relaxed">{attrs.cheekCoverage}</p>
+                      <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Cheek Coverage</p>
+                        <p className="text-[var(--text)] leading-relaxed">{attrs.cheekCoverage}</p>
                       </div>
                     </div>
                   );
@@ -321,10 +321,10 @@ export function RecommendationDetailDrawer({
 
                 {recommendation.preferenceFitNotes.length > 0 && (
                   <div className="space-y-1.5 pt-1">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       Preference alignment
                     </h3>
-                    <ul className="space-y-1 text-[13px] text-[#242522]">
+                    <ul className="space-y-1 text-[13px] text-[var(--text)]">
                       {recommendation.preferenceFitNotes.map((note) => (
                         <li key={note}>· {note}</li>
                       ))}
@@ -340,7 +340,7 @@ export function RecommendationDetailDrawer({
               variant="light"
               className="rounded-2xl overflow-hidden"
             >
-              <ul className="space-y-1.5 text-[13px] leading-relaxed text-[#565752]">
+              <ul className="space-y-1.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
                 {recommendation.potentialDisadvantages.map((item) => (
                   <li key={item}>· {item}</li>
                 ))}

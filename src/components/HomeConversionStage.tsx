@@ -1,47 +1,95 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Play } from 'lucide-react';
 import Link from 'next/link';
 
 export function HomeConversionStage() {
   return (
-    <div className="relative overflow-hidden rounded-[26px] bg-[#242522] text-[#FAF9F6] px-8 py-14 sm:px-14 sm:py-18 lg:px-16 lg:py-20">
-      {/* Calm champagne-bronze top hairline framing the closing band on mobile */}
+    <section
+      aria-labelledby="conversion-title"
+      className="relative overflow-hidden rounded-[20px] border border-[var(--banner-border)] bg-[var(--banner-base)] text-[var(--banner-text)] shadow-[var(--banner-shadow)]"
+    >
+      {/* Subtle silk drapery ambient glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none mb-8 h-px w-12 bg-[#B99A72]/60 lg:hidden"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(45% 110% at 6% 80%, var(--banner-glow), transparent 65%), radial-gradient(42% 100% at 96% 20%, var(--banner-glow), transparent 65%)',
+        }}
       />
 
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-10">
-        <div className="space-y-4 max-w-xl">
+      {/* Flowing translucent wave accents inside banner edges */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1200 220"
+        fill="none"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+      >
+        <path
+          d="M-20 180 C120 90, 220 200, 380 120"
+          stroke="var(--banner-accent)"
+          strokeOpacity="0.24"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M840 100 C980 20, 1080 150, 1220 40"
+          stroke="var(--banner-accent)"
+          strokeOpacity="0.24"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M900 180 C1020 110, 1110 190, 1220 110"
+          stroke="var(--banner-accent)"
+          strokeOpacity="0.16"
+          strokeWidth="1"
+        />
+      </svg>
+
+      <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 items-center gap-8 px-7 py-10 sm:px-12 sm:py-12 lg:py-14">
+        {/* Left headline */}
+        <div className="md:col-span-7 md:pr-8 md:border-r md:border-[var(--banner-border)] space-y-3">
           <div className="flex items-center gap-3">
-            <span aria-hidden="true" className="hidden lg:inline-block h-px w-8 bg-[#B99A72]/70" />
-            <p className="text-[12px] font-medium tracking-[0.06em] text-[#E4CFAF]">
-              Ready when you are
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--banner-accent)]">
+              Ready to Explore
             </p>
+            <span aria-hidden="true" className="h-px w-10 bg-[var(--banner-accent)]/40" />
           </div>
-          <h2 className="font-serif text-[clamp(2.25rem,3.8vw,3.35rem)] leading-[1.05] text-[#FAF9F6] text-balance">
-            Find styles grounded in <em className="italic text-[#E4CFAF]">your</em> proportions.
+
+          <h2
+            id="conversion-title"
+            className="font-serif text-[clamp(1.9rem,3.1vw,2.65rem)] leading-[1.08] tracking-[-0.015em] text-[var(--banner-text)]"
+          >
+            Find styles grounded
+            <br />
+            in <em className="italic text-[var(--banner-accent)]">your</em> proportions.
           </h2>
-          <p className="text-[15px] leading-[1.68] text-[#FAF9F6]/78 max-w-md">
-            Upload a clear photo or use the live camera—no account required.
-          </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5 shrink-0">
-          <Link
-            href="/detector"
-            className="group btn-on-dark min-h-[48px] px-8 py-3.5 text-[14.5px] whitespace-nowrap"
-          >
-            Analyze Your Face
-            <ArrowRight className="w-4 h-4 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1" />
-          </Link>
-          <Link
-            href="/hairstyles"
-            className="min-h-[48px] inline-flex items-center justify-center px-7 py-3.5 rounded-full border border-[#FAF9F6]/22 text-[#FAF9F6] hover:bg-[#FAF9F6]/12 hover:border-[#E4CFAF]/50 active:scale-[0.98] text-[14px] font-medium transition-[background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] whitespace-nowrap"
-          >
-            Explore Your Style
-          </Link>
+        {/* Right copy + buttons */}
+        <div className="md:col-span-5 space-y-5 md:pl-4">
+          <p className="text-[13.5px] leading-[1.65] text-[var(--banner-muted)] max-w-[36ch]">
+            Unlock a more confident you with personalized style recommendations.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/detector"
+              className="group inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[var(--banner-btn-bg)] px-6 py-2.5 text-[12.5px] font-semibold text-[var(--banner-btn-fg)] transition-all duration-200 hover:bg-[var(--banner-btn-hover)] active:scale-[0.98]"
+            >
+              Analyze Your Face
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
+
+            <Link
+              href="/try-on"
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--banner-border)] px-5 py-2.5 text-[12.5px] font-medium text-[var(--banner-text)] transition-colors hover:border-[var(--banner-accent)]"
+            >
+              <Play className="h-3 w-3 fill-current" />
+              Watch Demo
+            </Link>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

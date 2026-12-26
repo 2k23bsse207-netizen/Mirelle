@@ -7,16 +7,23 @@ import type {
   NormalizedLandmarkPoint,
   PoseAssessment,
   ShapeScoreBreakdown,
+  UnreliableMeasurementNote,
 } from '@/types/styling';
 
 /**
  * Standard MediaPipe Face Mesh (478-landmark) anatomical reference indices.
- * Note: landmark 10 sits on the upper forehead skin boundary (just below the
- * scalp hairline on most faces), so all classification prototypes are
- * calibrated strictly in MediaPipe landmark space rather than raw salon charts.
+ *
+ * Important definition notes:
+ * - Landmark #10 is the top of the modeled upper-forehead skin surface, which
+ *   normally sits below the actual scalp hairline. It is never treated as a
+ *   hairline landmark.
+ * - Measurement spans use fixed landmark pairs: forehead #54–#284, cheekbones
+ *   #234–#454, jaw contour #172–#397, lower chin #149–#378. The alternate
+ *   contour indices (#127/#356, #103/#332) are retained as topology references
+ *   but do not switch into the width formulas.
  */
 export const LANDMARK_INDICES = {
-  foreheadTop: 10,
+  upperForehead: 10,
   glabella: 9,
   noseTip: 1,
   noseBase: 2,
@@ -77,12 +84,23 @@ function dist(a: Point2D, b: Point2D): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-function angleDeg(a: Point2D, vertex: Point2D, c: Point2D): number {
+function angleDeg(a: Point2D, vertex: Point2D, c: Point2D): number | null {
+  if (
+    !Number.isFinite(a.x) ||
+    !Number.isFinite(a.y) ||
+    !Number.isFinite(vertex.x) ||
+    !Number.isFinite(vertex.y) ||
+    !Number.isFinite(c.x) ||
+    !Number.isFinite(c.y)
+  ) {
+    return null;
+  }
   const v1 = { x: a.x - vertex.x, y: a.y - vertex.y };
   const v2 = { x: c.x - vertex.x, y: c.y - vertex.y };
   const mag1 = Math.hypot(v1.x, v1.y);
   const mag2 = Math.hypot(v2.x, v2.y);
-  if (mag1 < 1e-6 || mag2 < 1e-6) return 140;
+  // Degenerate rays have no defined angle; report unavailable instead of inventing one.
+  if (mag1 < 1e-6 || mag2 < 1e-6) return null;
   const cosTheta = Math.max(-1, Math.min(1, (v1.x * v2.x + v1.y * v2.y) / (mag1 * mag2)));
   return (Math.acos(cosTheta) * 180) / Math.PI;
 }
@@ -201,10 +219,10 @@ export function assessLightingFromImage(
 
   if (!ctx || box.width < 10 || box.height < 10) {
     return {
-      meanLuma: 128,
+      meanLuma: 0,
       leftRightDiff: 0,
-      status: 'optimal',
-      note: 'Lighting could not be sampled directly on this image.',
+      status: 'unavailable',
+      note: 'Lighting could not be sampled reliably on this image, so even lighting is not assumed.',
     };
   }
 
@@ -251,7 +269,15 @@ export function assessLightingFromImage(
       }
     }
 
-    const meanLuma = countAll > 0 ? sumAll / countAll : 128;
+    const meanLuma = countAll > 0 ? sumAll / countAll : NaN;
+    if (!Number.isFinite(meanLuma)) {
+      return {
+        meanLuma: 0,
+        leftRightDiff: 0,
+        status: 'unavailable',
+        note: 'Lighting could not be sampled reliably on this image, so even lighting is not assumed.',
+      };
+    }
     const leftMean = countLeft > 0 ? sumLeft / countLeft : meanLuma;
     const rightMean = countRight > 0 ? sumRight / countRight : meanLuma;
     const leftRightDiff = Math.abs(leftMean - rightMean);
@@ -291,10 +317,10 @@ export function assessLightingFromImage(
     };
   } catch {
     return {
-      meanLuma: 128,
+      meanLuma: 0,
       leftRightDiff: 0,
-      status: 'optimal',
-      note: 'Lighting could not be sampled directly on this image.',
+      status: 'unavailable',
+      note: 'Lighting could not be sampled reliably on this image, so even lighting is not assumed.',
     };
   }
 }
@@ -315,47 +341,20 @@ export function calculateFacialMeasurements(
   const sinA = Math.sin(-rollAngle);
   const aligned = (idx: number) => rotatePoint(raw(idx), eyeMid, cosA, sinA);
 
-  const foreheadTopIdx = LANDMARK_INDICES.foreheadTop;
+  const upperForeheadIdx = LANDMARK_INDICES.upperForehead;
   const browIdx = LANDMARK_INDICES.glabella;
   const noseBaseIdx = LANDMARK_INDICES.noseBase;
   const chinIdx = LANDMARK_INDICES.chin;
 
-  // Choose outermost zygomatic cheekbone pair accurately
-  const cheekSpanPrimary = Math.abs(
-    aligned(LANDMARK_INDICES.cheekRight).x - aligned(LANDMARK_INDICES.cheekLeft).x
-  );
-  const cheekSpanAlt = Math.abs(
-    aligned(LANDMARK_INDICES.cheekAltRight).x - aligned(LANDMARK_INDICES.cheekAltLeft).x
-  );
-  const cheekLeftIdx =
-    cheekSpanAlt > cheekSpanPrimary ? LANDMARK_INDICES.cheekAltLeft : LANDMARK_INDICES.cheekLeft;
-  const cheekRightIdx =
-    cheekSpanAlt > cheekSpanPrimary ? LANDMARK_INDICES.cheekAltRight : LANDMARK_INDICES.cheekRight;
+  // Fixed bizygomatic cheekbone landmarks (no per-image pair switching).
+  const cheekLeftIdx = LANDMARK_INDICES.cheekLeft;
+  const cheekRightIdx = LANDMARK_INDICES.cheekRight;
 
-  // Average frontotemporal corners (54/284) & upper temples (103/332) for steadier forehead reading
-  const fhLeftRaw = {
-    x: (landmarks[LANDMARK_INDICES.foreheadLeft].x * 0.65 + landmarks[LANDMARK_INDICES.templeLeft].x * 0.35),
-    y: (landmarks[LANDMARK_INDICES.foreheadLeft].y * 0.65 + landmarks[LANDMARK_INDICES.templeLeft].y * 0.35),
-    z: landmarks[LANDMARK_INDICES.foreheadLeft].z,
-  };
-  const fhRightRaw = {
-    x: (landmarks[LANDMARK_INDICES.foreheadRight].x * 0.65 + landmarks[LANDMARK_INDICES.templeRight].x * 0.35),
-    y: (landmarks[LANDMARK_INDICES.foreheadRight].y * 0.65 + landmarks[LANDMARK_INDICES.templeRight].y * 0.35),
-    z: landmarks[LANDMARK_INDICES.foreheadRight].z,
-  };
-
-  const fhLeftAligned = rotatePoint(
-    toPixelPoint(fhLeftRaw, imageWidth, imageHeight),
-    eyeMid,
-    cosA,
-    sinA
-  );
-  const fhRightAligned = rotatePoint(
-    toPixelPoint(fhRightRaw, imageWidth, imageHeight),
-    eyeMid,
-    cosA,
-    sinA
-  );
+  // Fixed frontotemporal forehead landmarks; no synthetic averaging with temples.
+  const fhLeftRaw = landmarks[LANDMARK_INDICES.foreheadLeft];
+  const fhRightRaw = landmarks[LANDMARK_INDICES.foreheadRight];
+  const fhLeftAligned = aligned(LANDMARK_INDICES.foreheadLeft);
+  const fhRightAligned = aligned(LANDMARK_INDICES.foreheadRight);
 
   const cheekLeftA = aligned(cheekLeftIdx);
   const cheekRightA = aligned(cheekRightIdx);
@@ -363,7 +362,7 @@ export function calculateFacialMeasurements(
   const jawRightA = aligned(LANDMARK_INDICES.jawRight);
   const chinLeftA = aligned(LANDMARK_INDICES.chinLeft);
   const chinRightA = aligned(LANDMARK_INDICES.chinRight);
-  const foreheadTopA = aligned(foreheadTopIdx);
+  const upperForeheadA = aligned(upperForeheadIdx);
   const browA = aligned(browIdx);
   const noseBaseA = aligned(noseBaseIdx);
   const chinA = aligned(chinIdx);
@@ -372,10 +371,10 @@ export function calculateFacialMeasurements(
   const foreheadWidth = Math.max(1, Math.abs(fhRightAligned.x - fhLeftAligned.x));
   const jawWidth = Math.max(1, Math.abs(jawRightA.x - jawLeftA.x));
   const chinWidth = Math.max(1, Math.abs(chinRightA.x - chinLeftA.x));
-  const faceHeight = Math.max(1, Math.abs(chinA.y - foreheadTopA.y));
+  const faceHeight = Math.max(1, Math.abs(chinA.y - upperForeheadA.y));
 
-  // Vertical thirds measured directly in aligned vertical axis
-  const upperThirdRaw = Math.max(1, browA.y - foreheadTopA.y);
+  // Vertical thirds measured from upper forehead landmark #10 (not scalp hairline)
+  const upperThirdRaw = Math.max(1, browA.y - upperForeheadA.y);
   const middleThirdRaw = Math.max(1, noseBaseA.y - browA.y);
   const lowerThirdRaw = Math.max(1, chinA.y - noseBaseA.y);
   const thirdsSum = upperThirdRaw + middleThirdRaw + lowerThirdRaw;
@@ -384,10 +383,14 @@ export function calculateFacialMeasurements(
   const middlePct = round((middleThirdRaw / thirdsSum) * 100, 1);
   const lowerPct = round(Math.max(0, 100 - upperPct - middlePct), 1);
 
-  // Bilateral mean gonial jaw angle (cheek → jaw corner → chin tip)
-  const leftJawAngle = angleDeg(cheekLeftA, jawLeftA, chinA);
-  const rightJawAngle = angleDeg(cheekRightA, jawRightA, chinA);
-  const jawAngleDeg = (leftJawAngle + rightJawAngle) / 2;
+  // Bilateral lower-face contour angle (cheek → jaw contour corner → chin tip).
+  // This is not a clinical gonial angle; either degenerate side makes it unavailable.
+  const leftContourAngle = angleDeg(cheekLeftA, jawLeftA, chinA);
+  const rightContourAngle = angleDeg(cheekRightA, jawRightA, chinA);
+  const lowerFaceContourAngleDeg =
+    leftContourAngle === null || rightContourAngle === null
+      ? null
+      : (leftContourAngle + rightContourAngle) / 2;
 
   const faceHeightToWidthRatio = faceHeight / cheekboneWidth;
   const foreheadToCheekboneRatio = foreheadWidth / cheekboneWidth;
@@ -403,7 +406,8 @@ export function calculateFacialMeasurements(
     jawToCheekboneRatio: round(jawToCheekboneRatio, 2),
     foreheadToJawRatio: round(foreheadToJawRatio, 2),
     chinTaperRatio: round(chinTaperRatio, 2),
-    jawAngleDeg: round(jawAngleDeg, 1),
+    lowerFaceContourAngleDeg:
+      lowerFaceContourAngleDeg === null ? null : round(lowerFaceContourAngleDeg, 1),
     verticalThirds: {
       upper: upperPct,
       middle: middlePct,
@@ -419,7 +423,7 @@ export function calculateFacialMeasurements(
     },
     landmarksCount: landmarks.length,
     anchors: {
-      foreheadTop: landmarks[foreheadTopIdx],
+      foreheadTop: landmarks[upperForeheadIdx],
       browCenter: landmarks[browIdx],
       noseBase: landmarks[noseBaseIdx],
       chin: landmarks[chinIdx],
@@ -459,14 +463,25 @@ export function medianFacialMeasurements(frames: FacialMeasurements[]): FacialMe
     return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   };
   const primary = frames[0];
-  const pick = (select: (m: FacialMeasurements) => number): number => median(frames.map(select));
+  const pick = (select: (m: FacialMeasurements) => number): number =>
+    median(frames.map(select).filter((v) => Number.isFinite(v)));
+  const pickOptional = (
+    select: (m: FacialMeasurements) => number | null
+  ): number | null => {
+    const values = frames
+      .map(select)
+      .filter((v): v is number => v !== null && Number.isFinite(v));
+    return values.length > 0 ? median(values) : null;
+  };
 
   const faceHeightToWidthRatio = round(pick((m) => m.faceHeightToWidthRatio), 2);
   const foreheadToCheekboneRatio = round(pick((m) => m.foreheadToCheekboneRatio), 2);
   const jawToCheekboneRatio = round(pick((m) => m.jawToCheekboneRatio), 2);
   const foreheadToJawRatio = round(pick((m) => m.foreheadToJawRatio), 2);
   const chinTaperRatio = round(pick((m) => m.chinTaperRatio), 2);
-  const jawAngleDeg = round(pick((m) => m.jawAngleDeg), 1);
+  const lowerContourAngle = pickOptional((m) => m.lowerFaceContourAngleDeg);
+  const lowerFaceContourAngleDeg =
+    lowerContourAngle === null ? null : round(lowerContourAngle, 1);
 
   // Median each third independently, then re-enforce the sum-to-100 invariant
   // with the same rounding rule calculateFacialMeasurements uses.
@@ -501,7 +516,7 @@ export function medianFacialMeasurements(frames: FacialMeasurements[]): FacialMe
     jawToCheekboneRatio,
     foreheadToJawRatio,
     chinTaperRatio,
-    jawAngleDeg,
+    lowerFaceContourAngleDeg,
     verticalThirds: { upper, middle, lower },
     lowerToUpperRatio,
     normalizedBars,
@@ -512,128 +527,245 @@ export function medianFacialMeasurements(frames: FacialMeasurements[]): FacialMe
 
 /**
  * Anthropometric feature prototypes calibrated strictly to MediaPipe's
- * 478-landmark topology (where forehead landmark #10 sits slightly below
- * the true scalp hairline, yielding slightly shorter L/W values than
+ * 478-landmark topology (where landmark #10 marks the upper forehead mesh
+ * below the true scalp hairline, yielding slightly shorter L/W values than
  * hairline-to-chin tape measurements).
+ *
+ * Phase 3 calibration: prototypes were recentered on defined synthetic
+ * anthropometric range midpoints for each silhouette (not empirically validated
+ * labels). Forehead-to-jaw is excluded from the weighted distance because it is
+ * algebraically forehead-to-cheek ÷ jaw-to-cheek and would double-count those
+ * width traits; it remains a reported reference measurement.
  */
 interface ShapePrototype {
   lengthToWidth: number;
   foreheadToCheek: number;
   jawToCheek: number;
-  foreheadToJaw: number;
   chinTaper: number;
-  jawAngle: number;
+  lowerFaceContourAngle: number;
 }
 
 const PROTOTYPES: Record<FaceShapeId, ShapePrototype> = {
   oval: {
-    lengthToWidth: 1.29,
+    lengthToWidth: 1.28,
     foreheadToCheek: 0.79,
     jawToCheek: 0.76,
-    foreheadToJaw: 1.05,
-    chinTaper: 0.62,
-    jawAngle: 147,
+    chinTaper: 0.61,
+    lowerFaceContourAngle: 147,
   },
   round: {
     lengthToWidth: 1.13,
     foreheadToCheek: 0.78,
-    jawToCheek: 0.80,
-    foreheadToJaw: 0.98,
+    jawToCheek: 0.81,
     chinTaper: 0.66,
-    jawAngle: 152,
+    lowerFaceContourAngle: 152,
   },
   square: {
-    lengthToWidth: 1.16,
-    foreheadToCheek: 0.86,
-    jawToCheek: 0.86,
-    foreheadToJaw: 1.00,
+    lengthToWidth: 1.15,
+    foreheadToCheek: 0.87,
+    jawToCheek: 0.87,
     chinTaper: 0.71,
-    jawAngle: 135,
+    lowerFaceContourAngle: 135,
   },
   heart: {
-    lengthToWidth: 1.25,
+    lengthToWidth: 1.26,
     foreheadToCheek: 0.87,
     jawToCheek: 0.70,
-    foreheadToJaw: 1.24,
     chinTaper: 0.56,
-    jawAngle: 148,
+    lowerFaceContourAngle: 147,
   },
   diamond: {
-    lengthToWidth: 1.27,
+    lengthToWidth: 1.28,
     foreheadToCheek: 0.72,
     jawToCheek: 0.70,
-    foreheadToJaw: 1.03,
     chinTaper: 0.57,
-    jawAngle: 145,
+    lowerFaceContourAngle: 144,
   },
   oblong: {
-    lengthToWidth: 1.44,
+    lengthToWidth: 1.46,
     foreheadToCheek: 0.82,
-    jawToCheek: 0.80,
-    foreheadToJaw: 1.03,
-    chinTaper: 0.66,
-    jawAngle: 142,
+    jawToCheek: 0.79,
+    chinTaper: 0.65,
+    lowerFaceContourAngle: 143,
   },
 };
 
-const WEIGHTS = {
-  lengthToWidth: 3.1,
-  foreheadToCheek: 2.3,
-  jawToCheek: 2.7,
-  foreheadToJaw: 2.2,
-  chinTaper: 1.2,
-  jawAngle: 1.6,
+type ShapeFeatureKey = keyof ShapePrototype;
+
+/**
+ * Five independent features total 10.0. Length/forehead together total 5.0
+ * (exactly half), allowing moderate confidence when jaw-dependent features are
+ * unreliable only if the margin and quality support it. Forehead-to-jaw is
+ * intentionally absent to avoid double-counting its two component ratios.
+ */
+const WEIGHTS: Record<ShapeFeatureKey, number> = {
+  lengthToWidth: 2.9,
+  foreheadToCheek: 2.1,
+  jawToCheek: 2.3,
+  chinTaper: 1.1,
+  lowerFaceContourAngle: 1.6,
 };
 
-function buildReasonsForShape(shapeId: FaceShapeId, m: FacialMeasurements): string[] {
+const TOTAL_FEATURE_WEIGHT = Object.values(WEIGHTS).reduce((sum, weight) => sum + weight, 0);
+
+interface ShapeFeatureDefinition {
+  key: ShapeFeatureKey;
+  label: string;
+  normalizer: number;
+  /** Reliability flags that make this feature untrustworthy. */
+  reliability: readonly UnreliableMeasurementNote['id'][];
+  read: (m: FacialMeasurements) => number | null;
+}
+
+const SHAPE_FEATURES: readonly ShapeFeatureDefinition[] = [
+  {
+    key: 'lengthToWidth',
+    label: 'height-to-width ratio',
+    normalizer: 0.14,
+    reliability: ['height_width', 'cheekbone_width'],
+    read: (m) => m.faceHeightToWidthRatio,
+  },
+  {
+    key: 'foreheadToCheek',
+    label: 'forehead-to-cheekbone ratio',
+    normalizer: 0.08,
+    reliability: ['forehead_width', 'cheekbone_width'],
+    read: (m) => m.foreheadToCheekboneRatio,
+  },
+  {
+    key: 'jawToCheek',
+    label: 'jaw-to-cheekbone ratio',
+    normalizer: 0.08,
+    reliability: ['jaw_width', 'cheekbone_width'],
+    read: (m) => m.jawToCheekboneRatio,
+  },
+  {
+    key: 'chinTaper',
+    label: 'chin taper ratio',
+    normalizer: 0.09,
+    reliability: ['chin_taper', 'jaw_width'],
+    read: (m) => m.chinTaperRatio,
+  },
+  {
+    key: 'lowerFaceContourAngle',
+    label: 'lower-face contour angle',
+    normalizer: 10,
+    reliability: ['lower_face_contour_angle', 'jaw_width', 'cheekbone_width'],
+    read: (m) => m.lowerFaceContourAngleDeg,
+  },
+];
+
+function buildReasonsForShape(
+  shapeId: FaceShapeId,
+  m: FacialMeasurements,
+  activeKeys: Set<ShapeFeatureKey>
+): string[] {
+  const has = (key: ShapeFeatureKey) => activeKeys.has(key);
+  const angle = m.lowerFaceContourAngleDeg;
   const r: string[] = [];
 
   if (shapeId === 'oval') {
-    r.push(
-      `Measured height-to-width ratio (${m.faceHeightToWidthRatio}) reads moderately longer than wide without strong elongation.`
-    );
-    r.push(
-      `Forehead (${m.foreheadToCheekboneRatio}× cheek) and jawline (${m.jawToCheekboneRatio}× cheek) stay close and gently tapered.`
-    );
+    if (has('lengthToWidth')) {
+      r.push(
+        `Measured height-to-width ratio (${m.faceHeightToWidthRatio}) reads moderately longer than wide without strong elongation.`
+      );
+    }
+    if (has('foreheadToCheek') && has('jawToCheek')) {
+      r.push(
+        `Forehead (${m.foreheadToCheekboneRatio}× cheek) and jawline (${m.jawToCheekboneRatio}× cheek) stay close and gently tapered.`
+      );
+    }
   } else if (shapeId === 'round') {
-    r.push(
-      `Compact height-to-width ratio (${m.faceHeightToWidthRatio}) places facial length close to cheekbone breadth.`
-    );
-    r.push(
-      `Broad midface with an obtuse jaw curve (approx. ${m.jawAngleDeg}°) suggests softer circular contours.`
-    );
+    if (has('lengthToWidth')) {
+      r.push(
+        `Compact height-to-width ratio (${m.faceHeightToWidthRatio}) places facial length close to cheekbone breadth.`
+      );
+    }
+    if (has('lowerFaceContourAngle') && angle !== null) {
+      r.push(
+        `Broad midface with an obtuse lower-face contour angle (approx. ${angle}°) suggests softer circular contours.`
+      );
+    } else {
+      r.push('Broad midface relative to facial length suggests softer circular contours.');
+    }
   } else if (shapeId === 'square') {
-    r.push(
-      `Forehead (${m.foreheadToCheekboneRatio}× cheek) and jawline (${m.jawToCheekboneRatio}× cheek) read closely aligned in width.`
-    );
-    r.push(
-      `Compact ratio (${m.faceHeightToWidthRatio}) paired with a firmer jaw corner angle (approx. ${m.jawAngleDeg}°).`
-    );
+    if (has('foreheadToCheek') && has('jawToCheek')) {
+      r.push(
+        `Forehead (${m.foreheadToCheekboneRatio}× cheek) and jawline (${m.jawToCheekboneRatio}× cheek) read closely aligned in width.`
+      );
+    }
+    if (has('lengthToWidth') && has('lowerFaceContourAngle') && angle !== null) {
+      r.push(
+        `Compact ratio (${m.faceHeightToWidthRatio}) paired with a firmer lower-face contour angle (approx. ${angle}°).`
+      );
+    } else if (has('lengthToWidth')) {
+      r.push(`Compact height-to-width ratio (${m.faceHeightToWidthRatio}) adds square structure.`);
+    }
   } else if (shapeId === 'heart') {
-    r.push(
-      `Forehead span sits noticeably wider than the jawline (${m.foreheadToJawRatio}× jaw width).`
-    );
-    r.push(
-      `Lower third narrows toward the chin (jaw ${m.jawToCheekboneRatio}× cheek width, chin taper ${m.chinTaperRatio}).`
-    );
+    if (has('foreheadToCheek') && has('jawToCheek')) {
+      r.push(
+        `Forehead span (${m.foreheadToCheekboneRatio}× cheek) sits wider than the jawline (${m.jawToCheekboneRatio}× cheek; ${m.foreheadToJawRatio}× jaw width).`
+      );
+    } else if (has('foreheadToCheek')) {
+      r.push(
+        `Forehead span (${m.foreheadToCheekboneRatio}× cheek) reads relatively broad above a narrower lower face.`
+      );
+    }
+    if (has('jawToCheek') && has('chinTaper')) {
+      r.push(
+        `Lower third narrows toward the chin (jaw ${m.jawToCheekboneRatio}× cheek width, chin taper ${m.chinTaperRatio}).`
+      );
+    }
   } else if (shapeId === 'diamond') {
-    r.push(
-      `Cheekbones form the widest horizontal plane relative to both forehead (${m.foreheadToCheekboneRatio}×) and jaw (${m.jawToCheekboneRatio}×).`
-    );
-    r.push(
-      `Narrowed brow and tapered lower jaw (chin taper ${m.chinTaperRatio}) accentuate midface structure.`
-    );
+    if (has('foreheadToCheek') && has('jawToCheek')) {
+      r.push(
+        `Cheekbones form the widest horizontal plane relative to both forehead (${m.foreheadToCheekboneRatio}×) and jaw (${m.jawToCheekboneRatio}×).`
+      );
+    }
+    if (has('chinTaper')) {
+      r.push(
+        `Narrowed brow and tapered lower jaw (chin taper ${m.chinTaperRatio}) accentuate midface structure.`
+      );
+    }
   } else {
-    r.push(
-      `Elongated height-to-width ratio (${m.faceHeightToWidthRatio}) reads clearly longer than cheekbone width.`
-    );
-    r.push(
-      `Forehead (${m.foreheadToCheekboneRatio}×) and jawline (${m.jawToCheekboneRatio}×) track relatively evenly down the face.`
-    );
+    if (has('lengthToWidth')) {
+      r.push(
+        `Elongated height-to-width ratio (${m.faceHeightToWidthRatio}) reads clearly longer than cheekbone width.`
+      );
+    }
+    if (has('foreheadToCheek') && has('jawToCheek')) {
+      r.push(
+        `Forehead (${m.foreheadToCheekboneRatio}×) and jawline (${m.jawToCheekboneRatio}×) track relatively evenly down the face.`
+      );
+    }
   }
 
+  if (r.length === 0) {
+    r.push('Ranked from the remaining reliable proportion measurements after quality exclusions.');
+  }
   return r;
 }
+
+const BASE_LIMITATIONS = [
+  '2D projection: Single photographs compress facial depth; subtle camera lens distance or focal length can shift cheekbone-to-jaw ratios.',
+  'Upper-forehead boundary (not a hairline): Landmark #10 marks the top of the modeled forehead skin surface below the scalp hairline, so face height and the upper vertical section run shorter than hairline-to-chin tape measurements.',
+  'Contour angle definition: The lower-face contour angle follows cheek → jaw contour corner → chin tip; it is not a clinical gonial angle measured against the ear-side jaw ramus.',
+  'Shared width inputs: Forehead-to-jaw is algebraically derived from forehead-to-cheek and jaw-to-cheek, so width traits are correlated; it is reported for reference and excluded from weighted shape distance to avoid double-counting.',
+  'Prototype calibration: The six prototypes and feature weights are geometric reference points calibrated on defined anthropometric ranges, not clinically validated population norms.',
+  'Pose, bangs & expression: Smiling, parted hair obscuring temples, or tilted chins shift perceived widths—many faces naturally sit between two classic categories.',
+  'Geometry compatibility only: Mirelle never produces attractiveness scores or subjective aesthetic ratings. Shape scores are relative compatibility heuristics, not probabilities.',
+];
+
+/**
+ * confidenceScore always lies inside the band implied by confidenceLevel.
+ * This keeps the numeric index and the categorical label from contradicting
+ * each other when margins, coverage or quality caps differ.
+ */
+export const CONFIDENCE_SCORE_BANDS = {
+  borderline: { min: 24, max: 49 },
+  moderate: { min: 50, max: 75 },
+  high: { min: 76, max: 95 },
+} as const;
 
 export function classifyFaceShape(
   measurements: FacialMeasurements,
@@ -642,9 +774,10 @@ export function classifyFaceShape(
   qualityAdjustment?: {
     extraPenalty?: number;
     confidenceCap?: 'high' | 'moderate' | 'borderline';
+    unreliableMeasurements?: ReadonlyArray<Pick<UnreliableMeasurementNote, 'id'>>;
   }
 ): {
-  primaryShape: FaceShapeId;
+  primaryShape: FaceShapeId | null;
   secondaryShape: FaceShapeId | null;
   confidenceLevel: 'high' | 'moderate' | 'borderline';
   confidenceScore: number;
@@ -654,44 +787,75 @@ export function classifyFaceShape(
   shapeScores: ShapeScoreBreakdown[];
 } {
   const shapeIds: FaceShapeId[] = ['oval', 'round', 'square', 'heart', 'diamond', 'oblong'];
+  const unreliableIds = new Set(
+    (qualityAdjustment?.unreliableMeasurements ?? []).map((item) => item.id)
+  );
+
+  const activeFeatures: Array<ShapeFeatureDefinition & { value: number }> = [];
+  const excludedByReliability: string[] = [];
+  const unavailableFeatures: string[] = [];
+
+  for (const feature of SHAPE_FEATURES) {
+    if (feature.reliability.some((id) => unreliableIds.has(id))) {
+      excludedByReliability.push(feature.label);
+      continue;
+    }
+    const value = feature.read(measurements);
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      unavailableFeatures.push(feature.label);
+      continue;
+    }
+    activeFeatures.push({ ...feature, value });
+  }
+
+  const activeWeight = activeFeatures.reduce((sum, feature) => sum + WEIGHTS[feature.key], 0);
+
+  if (activeFeatures.length < 2) {
+    const onlyFeature =
+      activeFeatures.length === 1
+        ? ` Only ${activeFeatures[0].label} remained reliable, which is not enough to separate six silhouettes.`
+        : '';
+    return {
+      primaryShape: null,
+      secondaryShape: null,
+      confidenceLevel: 'borderline',
+      confidenceScore: 24,
+      summary: `Reliable measurements were too limited to assign a face shape without guessing.${onlyFeature} Try a clearer, straight-on portrait.`,
+      classificationReasons: [
+        `Reliability filter: fewer than two independent measurement features remained reliable enough to compare against the six shape prototypes.${onlyFeature}`,
+      ],
+      limitations: BASE_LIMITATIONS,
+      shapeScores: shapeIds.map((shapeId) => ({
+        shapeId,
+        score: 12,
+        distance: 99,
+        reasons: ['Insufficient reliable measurements remained after quality exclusions.'],
+      })),
+    };
+  }
+
+  const activeKeys = new Set<ShapeFeatureKey>(activeFeatures.map((feature) => feature.key));
 
   const rawEntries = shapeIds.map((shapeId) => {
     const p = PROTOTYPES[shapeId];
-    const dLW = (measurements.faceHeightToWidthRatio - p.lengthToWidth) / 0.14;
-    const dFC = (measurements.foreheadToCheekboneRatio - p.foreheadToCheek) / 0.08;
-    const dJC = (measurements.jawToCheekboneRatio - p.jawToCheek) / 0.08;
-    const dFJ = (measurements.foreheadToJawRatio - p.foreheadToJaw) / 0.14;
-    const dCT = (measurements.chinTaperRatio - p.chinTaper) / 0.09;
-    const dJA = (measurements.jawAngleDeg - p.jawAngle) / 10;
-
-    const weightedSq =
-      WEIGHTS.lengthToWidth * dLW * dLW +
-      WEIGHTS.foreheadToCheek * dFC * dFC +
-      WEIGHTS.jawToCheek * dJC * dJC +
-      WEIGHTS.foreheadToJaw * dFJ * dFJ +
-      WEIGHTS.chinTaper * dCT * dCT +
-      WEIGHTS.jawAngle * dJA * dJA;
-
-    const weightSum =
-      WEIGHTS.lengthToWidth +
-      WEIGHTS.foreheadToCheek +
-      WEIGHTS.jawToCheek +
-      WEIGHTS.foreheadToJaw +
-      WEIGHTS.chinTaper +
-      WEIGHTS.jawAngle;
-
-    const distance = Math.sqrt(weightedSq / weightSum);
+    let weightedSq = 0;
+    for (const feature of activeFeatures) {
+      const d = (feature.value - p[feature.key]) / feature.normalizer;
+      weightedSq += WEIGHTS[feature.key] * d * d;
+    }
+    const distance = Math.sqrt(weightedSq / activeWeight);
     // Gaussian affinity mapping: distance 0 → 100, distance 1.5 → ~52
     const score = Math.round(Math.max(12, Math.min(99, 100 * Math.exp(-0.34 * distance * distance))));
 
     return {
       shapeId,
       score,
-      distance: round(distance, 2),
-      reasons: buildReasonsForShape(shapeId, measurements),
+      distance,
+      reasons: buildReasonsForShape(shapeId, measurements, activeKeys),
     };
   });
 
+  // Sort by raw distance before display rounding so near-ties keep geometric order.
   rawEntries.sort((a, b) => a.distance - b.distance);
 
   const best = rawEntries[0];
@@ -704,8 +868,7 @@ export function classifyFaceShape(
   else if (pose.status === 'mild_tilt') qualityPenalty += 5;
   if (lighting.status === 'dim' || lighting.status === 'bright') qualityPenalty += 6;
   else if (lighting.status === 'uneven') qualityPenalty += 4;
-
-  const adjustedFit = Math.max(24, Math.min(95, best.score - qualityPenalty));
+  else if (lighting.status === 'unavailable') qualityPenalty += 4;
 
   let confidenceLevel: 'high' | 'moderate' | 'borderline';
   if (margin >= 10 && qualityPenalty <= 5 && best.distance < 0.85) {
@@ -716,12 +879,36 @@ export function classifyFaceShape(
     confidenceLevel = 'borderline';
   }
 
-  if (qualityAdjustment?.confidenceCap) {
+  const capConfidence = (cap: 'high' | 'moderate' | 'borderline') => {
     const rank = { borderline: 0, moderate: 1, high: 2 };
-    if (rank[qualityAdjustment.confidenceCap] < rank[confidenceLevel]) {
-      confidenceLevel = qualityAdjustment.confidenceCap;
+    if (rank[cap] < rank[confidenceLevel]) {
+      confidenceLevel = cap;
     }
+  };
+
+  if (qualityAdjustment?.confidenceCap) {
+    capConfidence(qualityAdjustment.confidenceCap);
   }
+  if (lighting.status === 'unavailable') {
+    capConfidence('moderate');
+  }
+
+  if (activeWeight < TOTAL_FEATURE_WEIGHT) {
+    // Missing or unreliable evidence can never support a high-confidence call.
+    capConfidence(activeWeight < TOTAL_FEATURE_WEIGHT / 2 ? 'borderline' : 'moderate');
+  }
+
+  // Align the numeric confidence index with the final categorical level.
+  const coveragePenalty = Math.round((TOTAL_FEATURE_WEIGHT - activeWeight) * 1.5);
+  const rawConfidence = Math.max(
+    0,
+    Math.min(100, best.score - qualityPenalty - coveragePenalty)
+  );
+  const band = CONFIDENCE_SCORE_BANDS[confidenceLevel];
+  const confidenceScore = Math.max(
+    band.min,
+    Math.min(band.max, Math.round(rawConfidence))
+  );
 
   const secondaryShape =
     margin <= 14 ? second.shapeId : null;
@@ -729,36 +916,46 @@ export function classifyFaceShape(
   const primaryName = FACE_SHAPE_MAP[best.shapeId].name;
   const secondaryName = secondaryShape ? FACE_SHAPE_MAP[secondaryShape].name : null;
 
+  const fmt = (value: number): string => (Number.isFinite(value) ? String(value) : 'n/a');
   const summary =
     confidenceLevel === 'borderline' && secondaryName
-      ? `Your measured landmark proportions sit right between ${primaryName} and ${secondaryName} (height-to-width ${measurements.faceHeightToWidthRatio}, jaw-to-cheek ${measurements.jawToCheekboneRatio}). Real faces commonly blend traits from two silhouettes—explore both guides for the best styling fit.`
+      ? `Your measured landmark proportions sit right between ${primaryName} and ${secondaryName} (height-to-width ${fmt(measurements.faceHeightToWidthRatio)}, jaw-to-cheek ${fmt(measurements.jawToCheekboneRatio)}). Real faces commonly blend traits from two silhouettes—explore both guides for the best styling fit.`
       : secondaryName
-        ? `Your detected proportions lean closest to ${primaryName} with noticeable ${secondaryName} nuance (height-to-width ${measurements.faceHeightToWidthRatio}, forehead-to-jaw ${measurements.foreheadToJawRatio}).`
-        : `Your detected proportions align most closely with ${primaryName} (height-to-width ${measurements.faceHeightToWidthRatio}, forehead ${measurements.foreheadToCheekboneRatio}× and jaw ${measurements.jawToCheekboneRatio}× cheekbone width).`;
+        ? `Your detected proportions lean closest to ${primaryName} with noticeable ${secondaryName} nuance (height-to-width ${fmt(measurements.faceHeightToWidthRatio)}, forehead-to-jaw ${fmt(measurements.foreheadToJawRatio)}).`
+        : `Your detected proportions align most closely with ${primaryName} (height-to-width ${fmt(measurements.faceHeightToWidthRatio)}, forehead ${fmt(measurements.foreheadToCheekboneRatio)}× and jaw ${fmt(measurements.jawToCheekboneRatio)}× cheekbone width).`;
+
+  const exclusionNoteParts: string[] = [];
+  if (excludedByReliability.length > 0) {
+    exclusionNoteParts.push(`quality flags excluded ${excludedByReliability.join(', ')}`);
+  }
+  if (unavailableFeatures.length > 0) {
+    exclusionNoteParts.push(`unavailable geometry excluded ${unavailableFeatures.join(', ')}`);
+  }
+  const exclusionNote =
+    exclusionNoteParts.length > 0
+      ? `Reliability filter: ${exclusionNoteParts.join('; ')} from the shape-fit distance.`
+      : null;
 
   const classificationReasons = [
     ...best.reasons,
-    `Relative vertical balance across forehead / midface / lower third reads ${measurements.verticalThirds.upper}% / ${measurements.verticalThirds.middle}% / ${measurements.verticalThirds.lower}%.`,
+    `Relative vertical balance across upper forehead / midface / lower third reads ${fmt(measurements.verticalThirds.upper)}% / ${fmt(measurements.verticalThirds.middle)}% / ${fmt(measurements.verticalThirds.lower)}% (upper forehead starts at landmark #10, not the scalp hairline).`,
+    ...(exclusionNote ? [exclusionNote] : []),
     secondaryName
-      ? `Runner-up silhouette is ${secondaryName} (${second.score} vs. ${best.score} geometry fit).`
-      : `Next closest silhouette is ${FACE_SHAPE_MAP[second.shapeId].name} (${second.score} vs. ${best.score} geometry fit).`,
-  ];
-
-  const limitations = [
-    '2D projection: Single photographs compress facial depth; subtle camera lens distance or focal length can shift cheekbone-to-jaw ratios.',
-    'Hairline boundary: Landmark #10 estimates the upper forehead skin contour rather than a full scalp hairline, so measured height-to-width ratios typically run slightly lower than tape measurements.',
-    'Pose, bangs & expression: Smiling, parted hair obscuring temples, or tilted chins shift perceived widths—many faces naturally sit between two classic categories.',
-    'Geometry fit only: Mirelle never produces attractiveness scores or subjective aesthetic ratings.',
+      ? `Runner-up silhouette is ${secondaryName} (${second.score} vs. ${best.score} relative compatibility).`
+      : `Next closest silhouette is ${FACE_SHAPE_MAP[second.shapeId].name} (${second.score} vs. ${best.score} relative compatibility).`,
   ];
 
   return {
     primaryShape: best.shapeId,
     secondaryShape,
     confidenceLevel,
-    confidenceScore: adjustedFit,
+    confidenceScore,
     summary,
     classificationReasons,
-    limitations,
-    shapeScores: rawEntries,
+    limitations: BASE_LIMITATIONS,
+    shapeScores: rawEntries.map((entry) => ({
+      ...entry,
+      distance: round(entry.distance, 2),
+    })),
   };
 }

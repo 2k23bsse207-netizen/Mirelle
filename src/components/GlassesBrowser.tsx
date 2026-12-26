@@ -8,6 +8,7 @@ import { Disclosure } from '@/components/Disclosure';
 import { FrameSilhouette } from '@/components/FaceShapeDiagram';
 import { CaliperRule } from '@/components/FacialGeometryArtwork';
 import { BeardStageVisual, EyewearStageVisual } from '@/components/InteractiveVisuals';
+import { SectionBackdrop } from '@/components/SectionBackdrop';
 import {
   RecommendationDetailDrawer,
   type AnyScoredRecommendation,
@@ -80,7 +81,8 @@ export function GlassesBrowser({
 }: GlassesBrowserProps) {
   const { uploadedPhoto, preferences, updatePreference, resetPreferences, stylingPlan } =
     usePortrait();
-  const hasRealAnalysis = Boolean(uploadedPhoto?.analysis);
+  const analysisShape = uploadedPhoto?.analysis?.primaryShape ?? null;
+  const hasRealAnalysis = Boolean(analysisShape);
 
   const [section, setSection] = useState<'eyewear' | 'beards'>(initialTab);
   const [directionFilter, setDirectionFilter] = useState<StyleDirection>('all');
@@ -167,25 +169,26 @@ export function GlassesBrowser({
     shapeFilter !== 'all' || beardLengthFilter !== 'all' || beardMaintenanceFilter !== 'any';
 
   return (
-    <div className="bg-[#FAF9F6]">
-      <section className="bg-[#F3F0EA]">
-        <div className="mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-14">
+    <div className="bg-[var(--background)]">
+      <section className="relative overflow-hidden bg-[var(--surface)]">
+        <SectionBackdrop variant="banner" />
+        <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-8 space-y-3.5">
-              <p className="text-[12px] font-medium tracking-[0.06em] text-[#7A6142]">
+              <p className="text-[12px] font-medium tracking-[0.06em] text-[var(--accent-deep)]">
                 {hasRealAnalysis
                   ? 'Personalized eyewear & optional grooming'
                   : 'Eyewear & optional grooming catalogue'}
               </p>
-              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[#242522] text-balance">
-                Balance built <em className="italic text-[#B99A72]">through contrast</em>.
+              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[var(--text)] text-balance">
+                Balance built <em className="italic text-[var(--accent)]">through contrast</em>.
               </h1>
             </div>
             <div className="lg:col-span-4 space-y-3">
-              <CaliperRule color="#B99A72" className="w-40 h-3" />
-              <p className="text-[14.5px] leading-relaxed text-[#565752]">
-                {hasRealAnalysis
-                  ? `12 frame silhouettes and 5 optional grooming styles ordered using your ${FACE_SHAPE_MAP[uploadedPhoto!.analysis!.primaryShape].name} proportions.`
+              <CaliperRule color="var(--accent)" className="w-40 h-3" />
+              <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
+                {hasRealAnalysis && analysisShape
+                  ? `12 frame silhouettes and 5 optional grooming styles ordered using your ${FACE_SHAPE_MAP[analysisShape].name} proportions.`
                   : 'Compare 12 illustrated optical frames with proportion rationale and reference dimensions, plus 5 optional beard silhouettes.'}
               </p>
             </div>
@@ -195,12 +198,12 @@ export function GlassesBrowser({
 
       <div className="mx-auto max-w-[1360px] px-6 lg:px-10 py-8 lg:py-12 space-y-8">
         {hasRealAnalysis && (
-          <div className="rounded-2xl bg-[#242522] text-[#FAF9F6] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-[12px] font-medium text-[#E4CFAF]">
+              <p className="text-[12px] font-medium text-[var(--accent)]">
                 {stylingPlan.confidenceLabel} · Active proportion guide
               </p>
-              <p className="text-[13.5px] text-[#FAF9F6]/82 max-w-[68ch]">
+              <p className="text-[13.5px] text-[var(--background)]/82 max-w-[68ch]">
                 {section === 'eyewear'
                   ? stylingPlan.eyewearStrategy.proportionRule
                   : stylingPlan.beardStrategy.recommendedDirection}
@@ -208,7 +211,7 @@ export function GlassesBrowser({
             </div>
             <Link
               href="/results"
-              className="text-[13px] font-medium text-[#E4CFAF] hover:text-[#FAF9F6] inline-flex items-center gap-1.5 whitespace-nowrap min-h-[40px]"
+              className="text-[13px] font-medium text-[var(--accent)] hover:text-[var(--background)] inline-flex items-center gap-1.5 whitespace-nowrap min-h-[40px]"
             >
               Back to my results
               <ArrowRight className="w-3.5 h-3.5" />
@@ -219,7 +222,7 @@ export function GlassesBrowser({
         {/* Category switch + Face shape quick filters */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div
-            className="inline-flex items-center gap-1 rounded-full bg-[#F3F0EA] p-1 self-start"
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] p-1 self-start"
             role="tablist"
             aria-label="Styling category"
           >
@@ -238,14 +241,14 @@ export function GlassesBrowser({
                   aria-selected={active}
                   onClick={() => setSection(tab.id)}
                   className={`relative min-h-[42px] px-5 py-2 rounded-full text-[13.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    active ? 'text-[#FAF9F6]' : 'text-[#565752] hover:text-[#242522]'
+                    active ? 'text-[var(--background)]' : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="glassesCategoryPill"
                       transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                      className="absolute inset-0 rounded-full bg-[#242522]"
+                      className="absolute inset-0 rounded-full bg-[var(--text)]"
                     />
                   )}
                   <span className="relative z-10">{tab.label}</span>
@@ -261,8 +264,8 @@ export function GlassesBrowser({
               onClick={() => setShapeFilter('all')}
               className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 shapeFilter === 'all'
-                  ? 'bg-[#242522] text-[#FAF9F6]'
-                  : 'bg-[#F3F0EA] text-[#565752] hover:text-[#242522]'
+                  ? 'bg-[var(--text)] text-[var(--background)]'
+                  : 'bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text)]'
               }`}
             >
               All shapes
@@ -275,8 +278,8 @@ export function GlassesBrowser({
                 onClick={() => setShapeFilter(shape.id)}
                 className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   shapeFilter === shape.id
-                    ? 'bg-[#242522] text-[#FAF9F6]'
-                    : 'bg-[#F3F0EA] text-[#565752] hover:text-[#242522]'
+                    ? 'bg-[var(--text)] text-[var(--background)]'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                 }`}
               >
                 {shape.name}
@@ -306,8 +309,8 @@ export function GlassesBrowser({
                     onClick={() => setFrameShapeFilter(opt.value)}
                     className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       frameShapeFilter === opt.value
-                        ? 'bg-[#242522] text-[#FAF9F6]'
-                        : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                        ? 'bg-[var(--text)] text-[var(--background)]'
+                        : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                     }`}
                   >
                     {opt.label}
@@ -330,7 +333,7 @@ export function GlassesBrowser({
               contentClassName="p-4 sm:p-5 space-y-4"
             >
               <div className="space-y-2">
-                <p className="text-[11.5px] font-semibold tracking-[0.04em] text-[#7A6142]">
+                <p className="text-[11.5px] font-semibold tracking-[0.04em] text-[var(--accent-deep)]">
                   Beard length
                 </p>
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by beard length">
@@ -342,8 +345,8 @@ export function GlassesBrowser({
                       onClick={() => setBeardLengthFilter(opt.value)}
                       className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         beardLengthFilter === opt.value
-                          ? 'bg-[#242522] text-[#FAF9F6]'
-                          : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                          ? 'bg-[var(--text)] text-[var(--background)]'
+                          : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                       }`}
                     >
                       {opt.label}
@@ -352,7 +355,7 @@ export function GlassesBrowser({
                 </div>
               </div>
               <div className="space-y-2">
-                <p className="text-[11.5px] font-semibold tracking-[0.04em] text-[#7A6142]">
+                <p className="text-[11.5px] font-semibold tracking-[0.04em] text-[var(--accent-deep)]">
                   Maintenance
                 </p>
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by grooming maintenance">
@@ -364,8 +367,8 @@ export function GlassesBrowser({
                       onClick={() => setBeardMaintenanceFilter(opt.value)}
                       className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         beardMaintenanceFilter === opt.value
-                          ? 'bg-[#242522] text-[#FAF9F6]'
-                          : 'bg-[#FAF9F6] text-[#565752] hover:text-[#242522]'
+                          ? 'bg-[var(--text)] text-[var(--background)]'
+                          : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                       }`}
                     >
                       {opt.label}
@@ -414,10 +417,10 @@ export function GlassesBrowser({
 
         {/* Eyewear style direction bar OR Optional grooming notice */}
         {section === 'eyewear' ? (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5DFD5]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
             <div className="space-y-1.5">
               <div
-                className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#F3F0EA] p-1"
+                className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[var(--surface)] p-1"
                 role="tablist"
                 aria-label="Eyewear style direction filter"
               >
@@ -430,10 +433,10 @@ export function GlassesBrowser({
                       role="tab"
                       aria-selected={active}
                       onClick={() => handleSelectDirection(dir.value)}
-                      className={`min-h-[40px] px-4 py-2 rounded-full text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242522] ${
+                      className={`min-h-[40px] px-4 py-2 rounded-full text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] ${
                         active
-                          ? 'bg-[#242522] text-[#FAF9F6]'
-                          : 'text-[#565752] hover:text-[#242522]'
+                          ? 'bg-[var(--text)] text-[var(--background)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                       }`}
                     >
                       {dir.label}
@@ -441,12 +444,12 @@ export function GlassesBrowser({
                   );
                 })}
               </div>
-              <p className="text-[12px] text-[#6C6D67] pl-1">
+              <p className="text-[12px] text-[var(--text-muted)] pl-1">
                 Optional styling preference only—never inferred from your photo.
               </p>
             </div>
 
-            <div className="flex items-center gap-4 text-[13px] text-[#6C6D67] tabular-nums">
+            <div className="flex items-center gap-4 text-[13px] text-[var(--text-muted)] tabular-nums">
               <p>
                 Showing {filteredFrames.length} of {stylingPlan.eyewear.length}{' '}
                 {filteredFrames.length === 1 ? 'frame' : 'frames'}
@@ -455,7 +458,7 @@ export function GlassesBrowser({
                 <button
                   type="button"
                   onClick={resetFrameFilters}
-                  className="text-[12.5px] font-medium text-[#7A6142] hover:text-[#242522] underline underline-offset-2 cursor-pointer"
+                  className="text-[12.5px] font-medium text-[var(--accent-deep)] hover:text-[var(--text)] underline underline-offset-2 cursor-pointer"
                 >
                   Reset filters
                 </button>
@@ -463,19 +466,19 @@ export function GlassesBrowser({
             </div>
           </div>
         ) : (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5DFD5] text-[13px]">
-            <p className="text-[#565752]">
-              <span className="font-semibold text-[#242522]">Grooming is optional.</span>{' '}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)] text-[13px]">
+            <p className="text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text)]">Grooming is optional.</span>{' '}
               Skip beard suggestions anytime if facial hair isn&apos;t relevant to your look.{' '}
               <button
                 type="button"
                 onClick={() => setSection('eyewear')}
-                className="underline underline-offset-2 text-[#7A6142] hover:text-[#242522] cursor-pointer ml-1"
+                className="underline underline-offset-2 text-[var(--accent-deep)] hover:text-[var(--text)] cursor-pointer ml-1"
               >
                 Browse eyewear instead
               </button>
             </p>
-            <div className="flex items-center gap-4 text-[#6C6D67] tabular-nums shrink-0">
+            <div className="flex items-center gap-4 text-[var(--text-muted)] tabular-nums shrink-0">
               <span>
                 Showing {filteredBeards.length} of {stylingPlan.beards.length}{' '}
                 {filteredBeards.length === 1 ? 'style' : 'styles'}
@@ -484,7 +487,7 @@ export function GlassesBrowser({
                 <button
                   type="button"
                   onClick={resetBeardFilters}
-                  className="text-[12.5px] font-medium text-[#7A6142] hover:text-[#242522] underline underline-offset-2 cursor-pointer"
+                  className="text-[12.5px] font-medium text-[var(--accent-deep)] hover:text-[var(--text)] underline underline-offset-2 cursor-pointer"
                 >
                   Reset filters
                 </button>
@@ -503,62 +506,62 @@ export function GlassesBrowser({
                   label={previewFrame.item.name}
                 />
 
-                <div className="rounded-2xl bg-[#242522] text-[#FAF9F6] p-6 space-y-2.5">
-                  <p className="text-[12px] font-medium text-[#E4CFAF]">
+                <div className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-6 space-y-2.5">
+                  <p className="text-[12px] font-medium text-[var(--accent)]">
                     {hasRealAnalysis ? 'Aesthetic balance tip' : 'General balance tip'}
                   </p>
                   <p className="font-serif text-[21px] leading-snug">
                     {stylingPlan.eyewearStrategy.widthBalance}
                   </p>
-                  <p className="text-[13.5px] text-[#FAF9F6]/75 leading-relaxed">
+                  <p className="text-[13.5px] text-[var(--background)]/75 leading-relaxed">
                     {stylingPlan.eyewearStrategy.bridgeGuidance}
                   </p>
                 </div>
 
                 {previewFrameAttrs?.fit && (
-                  <div className="rounded-2xl bg-[#F3F0EA] p-6 space-y-4">
+                  <div className="rounded-2xl bg-[var(--surface)] p-6 space-y-4">
                     <div className="space-y-1">
-                      <p className="text-[12px] font-medium text-[#7A6142]">
+                      <p className="text-[12px] font-medium text-[var(--accent-deep)]">
                         Reference physical specs (verify in person)
                       </p>
-                      <h3 className="font-serif text-[22px] leading-snug text-[#242522]">
+                      <h3 className="font-serif text-[22px] leading-snug text-[var(--text)]">
                         {previewFrame.item.name}
                       </h3>
                     </div>
 
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[12.5px]">
                       <div>
-                        <dt className="text-[#6C6D67]">Frame width</dt>
-                        <dd className="font-medium text-[#242522] tabular-nums">{previewFrameAttrs.fit.frameWidth}</dd>
+                        <dt className="text-[var(--text-muted)]">Frame width</dt>
+                        <dd className="font-medium text-[var(--text)] tabular-nums">{previewFrameAttrs.fit.frameWidth}</dd>
                       </div>
                       <div>
-                        <dt className="text-[#6C6D67]">Lens dimensions</dt>
-                        <dd className="font-medium text-[#242522] tabular-nums">{previewFrameAttrs.fit.lensDimensions}</dd>
+                        <dt className="text-[var(--text-muted)]">Lens dimensions</dt>
+                        <dd className="font-medium text-[var(--text)] tabular-nums">{previewFrameAttrs.fit.lensDimensions}</dd>
                       </div>
                       <div>
-                        <dt className="text-[#6C6D67]">Bridge fit</dt>
-                        <dd className="font-medium text-[#242522]">{previewFrame.item.bridgeFit}</dd>
+                        <dt className="text-[var(--text-muted)]">Bridge fit</dt>
+                        <dd className="font-medium text-[var(--text)]">{previewFrame.item.bridgeFit}</dd>
                       </div>
                       <div>
-                        <dt className="text-[#6C6D67]">Temple length</dt>
-                        <dd className="font-medium text-[#242522] tabular-nums">{previewFrameAttrs.fit.templeLength}</dd>
+                        <dt className="text-[var(--text-muted)]">Temple length</dt>
+                        <dd className="font-medium text-[var(--text)] tabular-nums">{previewFrameAttrs.fit.templeLength}</dd>
                       </div>
                       <div>
-                        <dt className="text-[#6C6D67]">Rim thickness</dt>
-                        <dd className="font-medium text-[#242522]">{previewFrameAttrs.fit.rimThickness}</dd>
+                        <dt className="text-[var(--text-muted)]">Rim thickness</dt>
+                        <dd className="font-medium text-[var(--text)]">{previewFrameAttrs.fit.rimThickness}</dd>
                       </div>
                       <div>
-                        <dt className="text-[#6C6D67]">Visual weight</dt>
-                        <dd className="font-medium text-[#242522]">{previewFrameAttrs.fit.visualWeight}</dd>
+                        <dt className="text-[var(--text-muted)]">Visual weight</dt>
+                        <dd className="font-medium text-[var(--text)]">{previewFrameAttrs.fit.visualWeight}</dd>
                       </div>
                       <div className="col-span-2">
-                        <dt className="text-[#6C6D67]">Best proportions</dt>
-                        <dd className="font-medium text-[#242522]">{previewFrameAttrs.fit.bestProportions}</dd>
+                        <dt className="text-[var(--text-muted)]">Best proportions</dt>
+                        <dd className="font-medium text-[var(--text)]">{previewFrameAttrs.fit.bestProportions}</dd>
                       </div>
                     </dl>
 
-                    <p className="text-[12px] leading-relaxed text-[#565752] border-t border-[#E2DCD2] pt-3">
-                      <span className="font-semibold text-[#242522]">Aesthetic match vs. physical fit: </span>
+                    <p className="text-[12px] leading-relaxed text-[var(--text-secondary)] border-t border-[var(--border)] pt-3">
+                      <span className="font-semibold text-[var(--text)]">Aesthetic match vs. physical fit: </span>
                       {previewFrameAttrs.fit.physicalFitNote}
                     </p>
                   </div>
@@ -579,24 +582,24 @@ export function GlassesBrowser({
                       onMouseEnter={() => setPreviewFrameId(frame.id)}
                       className={`rounded-[22px] p-6 transition-colors duration-200 cursor-pointer flex flex-col justify-between gap-5 ${
                         selected
-                          ? 'bg-[#242522] text-[#FAF9F6]'
-                          : 'bg-[#F3F0EA] text-[#242522] hover:bg-[#EAE5DC]'
+                          ? 'bg-[var(--text)] text-[var(--background)]'
+                          : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
                       }`}
                     >
                       <div className="space-y-4">
                         <div
                           className={`py-5 px-4 rounded-2xl flex items-center justify-center ${
-                            selected ? 'bg-[#FAF9F6]/10' : 'bg-[#FAF9F6]'
+                            selected ? 'bg-[var(--background)]/10' : 'bg-[var(--background)]'
                           }`}
                         >
                           <FrameSilhouette
                             shape={frame.shape}
-                            color={selected ? '#B99A72' : '#242522'}
+                            color={selected ? 'var(--accent)' : 'var(--text)'}
                           />
                         </div>
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2 text-[12px] tabular-nums">
-                            <p className={selected ? 'text-[#E4CFAF]' : 'text-[#7A6142]'}>
+                            <p className={selected ? 'text-[var(--accent)]' : 'text-[var(--accent-deep)]'}>
                               {cap(frame.shape)}
                               <span aria-hidden="true"> · </span>
                               {attrs?.fit.visualWeight ?? 'Medium'} weight
@@ -606,7 +609,7 @@ export function GlassesBrowser({
                             {hasRealAnalysis && (
                               <span
                                 className={`font-semibold ${
-                                  selected ? 'text-[#E4CFAF]' : 'text-[#242522]'
+                                  selected ? 'text-[var(--accent)]' : 'text-[var(--text)]'
                                 }`}
                               >
                                 {entry.compatibilityScore}/100
@@ -618,14 +621,14 @@ export function GlassesBrowser({
                           </h2>
                           <p
                             className={`text-[12px] ${
-                              selected ? 'text-[#FAF9F6]/65' : 'text-[#6C6D67]'
+                              selected ? 'text-[var(--background)]/65' : 'text-[var(--text-muted)]'
                             }`}
                           >
                             {directionsText}
                           </p>
                           <p
                             className={`text-[13.5px] leading-relaxed ${
-                              selected ? 'text-[#FAF9F6]/80' : 'text-[#565752]'
+                              selected ? 'text-[var(--background)]/80' : 'text-[var(--text-secondary)]'
                             }`}
                           >
                             {entry.whyItSuits}
@@ -633,10 +636,10 @@ export function GlassesBrowser({
                           {entry.potentialDisadvantages[0] && (
                             <p
                               className={`text-[12.5px] leading-snug ${
-                                selected ? 'text-[#FAF9F6]/65' : 'text-[#6C6D67]'
+                                selected ? 'text-[var(--background)]/65' : 'text-[var(--text-muted)]'
                               }`}
                             >
-                              <span className={selected ? 'font-medium text-[#E4CFAF]' : 'font-medium text-[#242522]'}>
+                              <span className={selected ? 'font-medium text-[var(--accent)]' : 'font-medium text-[var(--text)]'}>
                                 Tradeoff:{' '}
                               </span>
                               {entry.potentialDisadvantages[0]}
@@ -654,8 +657,8 @@ export function GlassesBrowser({
                           }}
                           className={`flex-1 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                             selected
-                              ? 'bg-[#FAF9F6]/12 text-[#FAF9F6] hover:bg-[#FAF9F6]/20'
-                              : 'bg-[#FAF9F6] text-[#242522] hover:bg-[#E5DFD5]'
+                              ? 'bg-[var(--background)]/12 text-[var(--background)] hover:bg-[var(--background)]/20'
+                              : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--border)]'
                           }`}
                         >
                           Details
@@ -666,8 +669,8 @@ export function GlassesBrowser({
                           onClick={(e) => e.stopPropagation()}
                           className={`flex-1 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center transition-colors whitespace-nowrap ${
                             selected
-                              ? 'bg-[#FAF9F6] text-[#242522] hover:bg-[#E4CFAF]'
-                              : 'bg-[#242522] text-[#FAF9F6] hover:bg-[#383A35]'
+                              ? 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--accent)]'
+                              : 'bg-[var(--text)] text-[var(--background)] hover:bg-[var(--text)]'
                           }`}
                         >
                           Try on
@@ -679,11 +682,11 @@ export function GlassesBrowser({
               </div>
             </div>
           ) : (
-            <div className="rounded-[24px] bg-[#F3F0EA] p-12 text-center space-y-4">
-              <p className="font-serif text-[28px] text-[#242522]">
+            <div className="rounded-[24px] bg-[var(--surface)] p-12 text-center space-y-4">
+              <p className="font-serif text-[28px] text-[var(--text)]">
                 No frames match that exact combination.
               </p>
-              <p className="text-[14px] text-[#565752]">
+              <p className="text-[14px] text-[var(--text-secondary)]">
                 Reset filters to explore all 12 optical frame silhouettes.
               </p>
               <button
@@ -702,18 +705,18 @@ export function GlassesBrowser({
                 beardId={previewBeard.item.id}
                 label={previewBeard.item.name}
               />
-              <div className="rounded-2xl bg-[#242522] text-[#FAF9F6] p-6 space-y-2.5 text-[13.5px]">
-                <p className="text-[12px] font-medium text-[#E4CFAF]">
+              <div className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-6 space-y-2.5 text-[13.5px]">
+                <p className="text-[12px] font-medium text-[var(--accent)]">
                   {hasRealAnalysis ? 'Grooming balance tip' : 'General grooming tip'}
                 </p>
                 <p className="font-serif text-[21px] leading-snug">
                   {stylingPlan.beardStrategy.lengthRange}
                 </p>
-                <p className="text-[#FAF9F6]/75 leading-relaxed">
+                <p className="text-[var(--background)]/75 leading-relaxed">
                   {stylingPlan.beardStrategy.jawlineEnhancement}
                 </p>
                 {stylingPlan.beardStrategy.cleanShavenNote && (
-                  <p className="text-[#E4CFAF] text-[12.5px] pt-1">
+                  <p className="text-[var(--accent)] text-[12.5px] pt-1">
                     {stylingPlan.beardStrategy.cleanShavenNote}
                   </p>
                 )}
@@ -732,12 +735,12 @@ export function GlassesBrowser({
                     onMouseEnter={() => setPreviewBeardId(beard.id)}
                     className={`rounded-[22px] p-6 sm:p-7 transition-colors duration-200 cursor-pointer space-y-4 ${
                       selected
-                        ? 'bg-[#242522] text-[#FAF9F6]'
-                        : 'bg-[#F3F0EA] text-[#242522] hover:bg-[#EAE5DC]'
+                        ? 'bg-[var(--text)] text-[var(--background)]'
+                        : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] tabular-nums">
-                      <p className={selected ? 'text-[#E4CFAF]' : 'text-[#7A6142]'}>
+                      <p className={selected ? 'text-[var(--accent)]' : 'text-[var(--accent-deep)]'}>
                         0{index + 1}
                         <span aria-hidden="true"> · </span>
                         {attrs ? `${attrs.lengthMm} · ${cap(attrs.maintenance)} upkeep` : entry.matchTier}
@@ -747,7 +750,7 @@ export function GlassesBrowser({
                       {hasRealAnalysis && (
                         <span
                           className={`font-semibold ${
-                            selected ? 'text-[#E4CFAF]' : 'text-[#242522]'
+                            selected ? 'text-[var(--accent)]' : 'text-[var(--text)]'
                           }`}
                         >
                           {entry.compatibilityScore}/100
@@ -759,14 +762,14 @@ export function GlassesBrowser({
                       <h2 className="font-serif text-[28px] leading-tight">{beard.name}</h2>
                       <p
                         className={`text-[12px] ${
-                          selected ? 'text-[#FAF9F6]/65' : 'text-[#6C6D67]'
+                          selected ? 'text-[var(--background)]/65' : 'text-[var(--text-muted)]'
                         }`}
                       >
                         Traditional balance: {beard.bestFor.map((id) => FACE_SHAPE_MAP[id].name).join(', ')}
                       </p>
                       <p
                         className={`text-[14.5px] leading-relaxed pt-1 ${
-                          selected ? 'text-[#FAF9F6]/80' : 'text-[#565752]'
+                          selected ? 'text-[var(--background)]/80' : 'text-[var(--text-secondary)]'
                         }`}
                       >
                         {entry.whyItSuits}
@@ -776,10 +779,10 @@ export function GlassesBrowser({
                     {entry.potentialDisadvantages[0] && (
                       <p
                         className={`text-[13px] leading-snug ${
-                          selected ? 'text-[#FAF9F6]/68' : 'text-[#6C6D67]'
+                          selected ? 'text-[var(--background)]/68' : 'text-[var(--text-muted)]'
                         }`}
                       >
-                        <span className={selected ? 'font-medium text-[#E4CFAF]' : 'font-medium text-[#242522]'}>
+                        <span className={selected ? 'font-medium text-[var(--accent)]' : 'font-medium text-[var(--text)]'}>
                           Tradeoff:{' '}
                         </span>
                         {entry.potentialDisadvantages[0]}
@@ -796,13 +799,13 @@ export function GlassesBrowser({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
                           <div>
                             <span className="font-semibold block mb-1">Balance effect</span>
-                            <span className={selected ? 'text-[#FAF9F6]/78' : 'text-[#565752]'}>
+                            <span className={selected ? 'text-[var(--background)]/78' : 'text-[var(--text-secondary)]'}>
                               {beard.balanceEffect}
                             </span>
                           </div>
                           <div>
                             <span className="font-semibold block mb-1">Trim guidance</span>
-                            <span className={selected ? 'text-[#FAF9F6]/78' : 'text-[#565752]'}>
+                            <span className={selected ? 'text-[var(--background)]/78' : 'text-[var(--text-secondary)]'}>
                               {beard.trimGuidance}
                             </span>
                           </div>
@@ -819,8 +822,8 @@ export function GlassesBrowser({
                         }}
                         className={`min-h-[40px] px-4 py-2 rounded-full text-[12.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                           selected
-                            ? 'bg-[#FAF9F6]/12 text-[#FAF9F6] hover:bg-[#FAF9F6]/20'
-                            : 'bg-[#FAF9F6] text-[#242522] hover:bg-[#E5DFD5]'
+                            ? 'bg-[var(--background)]/12 text-[var(--background)] hover:bg-[var(--background)]/20'
+                            : 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--border)]'
                         }`}
                       >
                         Details &amp; coverage
@@ -831,8 +834,8 @@ export function GlassesBrowser({
                         onClick={(e) => e.stopPropagation()}
                         className={`min-h-[40px] px-5 py-2 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center transition-colors whitespace-nowrap ${
                           selected
-                            ? 'bg-[#FAF9F6] text-[#242522] hover:bg-[#E4CFAF]'
-                            : 'bg-[#242522] text-[#FAF9F6] hover:bg-[#383A35]'
+                            ? 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--accent)]'
+                            : 'bg-[var(--text)] text-[var(--background)] hover:bg-[var(--text)]'
                         }`}
                       >
                         Try on
@@ -844,11 +847,11 @@ export function GlassesBrowser({
             </div>
           </div>
         ) : (
-          <div className="rounded-[24px] bg-[#F3F0EA] p-12 text-center space-y-4">
-            <p className="font-serif text-[28px] text-[#242522]">
+          <div className="rounded-[24px] bg-[var(--surface)] p-12 text-center space-y-4">
+            <p className="font-serif text-[28px] text-[var(--text)]">
               No grooming styles match those filters.
             </p>
-            <p className="text-[14px] text-[#565752]">
+            <p className="text-[14px] text-[var(--text-secondary)]">
               Reset filters to see all 5 optional beard silhouettes, or switch back to eyewear.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
@@ -862,7 +865,7 @@ export function GlassesBrowser({
               <button
                 type="button"
                 onClick={() => setSection('eyewear')}
-                className="btn-secondary bg-[#FAF9F6] min-h-[44px] px-6 py-2.5 text-[13.5px] cursor-pointer"
+                className="btn-secondary bg-[var(--background)] min-h-[44px] px-6 py-2.5 text-[13.5px] cursor-pointer"
               >
                 Browse eyewear
               </button>
@@ -870,14 +873,14 @@ export function GlassesBrowser({
           </div>
         )}
 
-        <div className="rounded-[24px] bg-[#F3F0EA] p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-[24px] bg-[var(--surface)] p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-[15.5px] font-medium text-[#242522]">
+            <p className="text-[15.5px] font-medium text-[var(--text)]">
               {hasRealAnalysis
                 ? 'Want to re-frame or analyze a second portrait?'
                 : 'Ready to measure your own facial proportions?'}
             </p>
-            <p className="text-[13px] text-[#6C6D67]">
+            <p className="text-[13px] text-[var(--text-muted)]">
               On-device analysis takes under a minute—no account required.
             </p>
           </div>

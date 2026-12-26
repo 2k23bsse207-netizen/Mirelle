@@ -46,8 +46,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${dmSerif.variable} ${manrope.variable}`}>
-      <body suppressHydrationWarning className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#242522] antialiased selection:bg-[#B99A72]/25 selection:text-[#242522]">
+    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${dmSerif.variable} ${manrope.variable}`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('mirelle-theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}})();`,
+          }}
+        />
+      </head>
+      <body suppressHydrationWarning className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--text)] antialiased selection:bg-[var(--accent)]/25 selection:text-[var(--text)]">
         <MotionProvider>
           <PortraitProvider>
             <Header />

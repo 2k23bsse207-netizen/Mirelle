@@ -1,9 +1,10 @@
 'use client';
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Play, X } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { SectionBackdrop } from '@/components/SectionBackdrop';
 import { EDITORIAL_PLATES } from '@/data/editorialVisuals';
 
 type HotspotId = 'forehead' | 'cheekbones' | 'jawline' | 'chin';
@@ -12,425 +13,381 @@ interface HeroHotspot {
   id: HotspotId;
   index: string;
   label: string;
-  /** Interactive marker position directly on the face (% of aspect-[4/4.2] frame) */
+  /** Marker center in % of the 1344 × 756 atelier plate (aligned to the bust). */
   x: number;
   y: number;
-  /** Short anatomical tick endpoint (SVG 0-100 x 0-105) */
-  tickX: number;
-  tickY: number;
-  /** Desktop popover leader-line anchor (SVG 0-100 x 0-105) */
-  popoverLineEnd: [number, number];
-  /** Desktop popover placement class (lg+) over calm negative space — never over eyes/nose/mouth */
-  desktopPopoverClass: string;
+  /** Popup card anchor in % of the hero container on desktop. */
+  popup: { x: number; y: number };
   description: string;
+  tip: string;
 }
 
-/**
- * Coordinates locked directly to the cropped sculptural bust (`scale-[1.24] object-[58%_30%]`)
- * inside a fixed `aspect-[4/4.2]` container so markers hold identically across desktop,
- * tablet, and mobile.
- */
 const HERO_HOTSPOTS: readonly HeroHotspot[] = [
   {
     id: 'forehead',
     index: '01',
     label: 'Forehead / Hairline',
-    x: 49.5,
-    y: 25.5,
-    tickX: 49.5,
-    tickY: 22.8,
-    popoverLineEnd: [31, 14.5],
-    desktopPopoverClass: 'lg:top-[3.5%] lg:-left-[6%] lg:right-auto lg:bottom-auto',
+    x: 67.6,
+    y: 22.8,
+    popup: { x: 75.5, y: 19 },
     description:
-      'Upper-face height and hairline contour guide fringe, parting, and crown lift.',
+      'Upper-face height and hairline contour guide fringe, parting, and crown volume.',
+    tip: 'Balances vertical length & brow emphasis',
   },
   {
     id: 'cheekbones',
     index: '02',
     label: 'Cheekbones',
-    x: 61.5,
-    y: 49.8,
-    tickX: 65.5,
-    tickY: 50.8,
-    popoverLineEnd: [76, 48],
-    desktopPopoverClass: 'lg:top-[44%] lg:-translate-y-1/2 lg:-right-[5%] lg:left-auto lg:bottom-auto',
+    x: 72.4,
+    y: 38.6,
+    popup: { x: 76.5, y: 39 },
     description:
-      'Midface width shapes eyewear span and soft framing around the eyes.',
+      'Midface width shapes eyewear span, frame height, and soft layers around the eyes.',
+    tip: 'Defines optimal glasses width',
   },
   {
     id: 'jawline',
     index: '03',
     label: 'Jawline',
-    x: 38.6,
-    y: 61.2,
-    tickX: 35.8,
-    tickY: 61.2,
-    popoverLineEnd: [25, 65],
-    desktopPopoverClass: 'lg:top-[61%] lg:-translate-y-1/2 lg:-left-[6%] lg:right-auto lg:bottom-auto',
+    x: 62.6,
+    y: 50.8,
+    popup: { x: 74, y: 61 },
     description:
-      'Jaw width and corner angle show whether styles soften planes or add structure.',
+      'Jaw width and corner angle show whether styles should soften planes or add structure.',
+    tip: 'Guides bob length & beard contours',
   },
   {
     id: 'chin',
     index: '04',
     label: 'Chin',
-    x: 50.2,
-    y: 67.8,
-    tickX: 50.2,
-    tickY: 70.6,
-    popoverLineEnd: [50.2, 82],
-    desktopPopoverClass: 'lg:bottom-[3.5%] lg:left-1/2 lg:-translate-x-1/2 lg:top-auto lg:right-auto',
+    x: 68.4,
+    y: 58.6,
+    popup: { x: 75, y: 74 },
     description:
-      'Chin taper and lower-face length anchor vertical balance down to the jaw tip.',
+      'Chin taper and lower-face length anchor overall vertical harmony down to the jaw tip.',
+    tip: 'Anchors lower-face proportion',
   },
 ] as const;
 
+const AVATAR_SRCS = [
+  '/images/detector_framing_example_1797877640807.jpg',
+  '/editorial/style_hair_atelier_43_1798110776267.jpg',
+  '/editorial/style_glasses_atelier_43_1798110776191.jpg',
+  '/editorial/style_grooming_atelier_43_1798110777521.jpg',
+] as const;
+
+const PLATE_W = 1344;
+const PLATE_H = 756;
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
+function getCalloutLeader(spot: HeroHotspot) {
+  const x1 = (spot.x / 100) * PLATE_W;
+  const y1 = (spot.y / 100) * PLATE_H;
+  const x2 = (spot.popup.x / 100) * PLATE_W;
+  const y2 = (spot.popup.y / 100) * PLATE_H;
+  const dx = x2 - x1;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + dx * 0.4).toFixed(1)} ${y1.toFixed(1)}, ${(x1 + dx * 0.55).toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+
 export function InteractiveHero() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const hotspotRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const prefersReducedMotion = useReducedMotion();
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [imageFailed, setImageFailed] = useState(false);
-  const [activeId, setActiveId] = useState<HotspotId>('forehead');
-  const [mounted, setMounted] = useState(false);
+  const hotspotRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [activeId, setActiveId] = useState<HotspotId | null>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const activeIndex = HERO_HOTSPOTS.findIndex((h) => h.id === activeId);
-  const activeHotspot = HERO_HOTSPOTS[activeIndex] ?? HERO_HOTSPOTS[0];
+  const activeHotspot = activeId
+    ? HERO_HOTSPOTS.find((spot) => spot.id === activeId) ?? null
+    : null;
 
   const handleHotspotKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     const count = HERO_HOTSPOTS.length;
     let nextIdx: number | null = null;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % count;
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + count) % count;
-    else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = count - 1;
+    else if (e.key === 'Escape') {
+      setActiveId(null);
+      return;
+    }
 
     if (nextIdx !== null) {
       e.preventDefault();
-      const target = HERO_HOTSPOTS[nextIdx];
-      setActiveId(target.id);
+      setActiveId(HERO_HOTSPOTS[nextIdx].id);
       hotspotRefs.current[nextIdx]?.focus();
     }
   };
 
   return (
     <section
-      ref={sectionRef}
-      onPointerMove={(e) => {
-        if (prefersReducedMotion || e.pointerType === 'touch') return;
-        const rect = sectionRef.current?.getBoundingClientRect();
-        if (!rect) return;
-        setTilt({
-          x: ((e.clientX - rect.left) / rect.width - 0.5) * 2,
-          y: ((e.clientY - rect.top) / rect.height - 0.5) * 2,
-        });
-      }}
-      onPointerLeave={() => setTilt({ x: 0, y: 0 })}
-      className="bg-[#FAF9F6] text-[#242522] overflow-x-clip"
+      aria-labelledby="hero-title"
+      className="relative overflow-hidden bg-[var(--background)] text-[var(--text)] min-h-[600px] lg:min-h-[680px] flex items-center"
     >
-      <div className="mx-auto max-w-[1360px] px-6 lg:px-10 pt-4 pb-10 md:pt-10 md:pb-14 lg:pt-12 lg:pb-16">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-7 md:gap-8 lg:gap-12 items-center">
-          {/* Left column: Headline, copy, and primary CTAs — clean, balanced on tablet & desktop */}
-          <motion.div
-            initial={{ opacity: 0.01, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: EASE_OUT }}
-            className="md:col-span-6 space-y-5 lg:space-y-8"
-          >
-            <div className="space-y-4 lg:space-y-5">
-              <p className="text-[12px] font-medium tracking-[0.06em] text-[#7A6142]">
-                Facial proportion &amp; styling studio
-              </p>
+      {/* Full-bleed theme-locked sculptural atelier plates */}
+      <div className="pointer-events-none absolute inset-0 z-0">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={EDITORIAL_PLATES.heroAtelier.dark.src}
+          alt=""
+          aria-hidden="true"
+          className="hero-plate hero-plate-dark absolute inset-0 h-full w-full object-cover object-[70%_20%] lg:object-center"
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={EDITORIAL_PLATES.heroAtelier.light.src}
+          alt=""
+          aria-hidden="true"
+          className="hero-plate hero-plate-light absolute inset-0 h-full w-full object-cover object-[70%_20%] lg:object-center"
+        />
 
-              <h1 className="font-serif text-[clamp(2.55rem,5vw,4.7rem)] leading-[1.03] tracking-[-0.02em] text-[#242522] max-w-[12ch] text-balance">
-                Discover your <em className="italic text-[#B99A72]">natural</em> proportion.
-              </h1>
+        {/* Subtle glowing silk wave ribbons & orbital hairlines */}
+        <SectionBackdrop variant="hero" className="opacity-85" />
 
-              <p className="text-[15px] lg:text-[16px] leading-[1.68] text-[#565752] max-w-[40ch]">
-                Clear hairstyle, eyewear, and grooming guidance from one front-facing photo—with face analysis performed privately on your device.
-              </p>
-            </div>
+        {/* Subtle left scrim ensures crisp headline readability */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(90deg,var(--background)_0%,color-mix(in_srgb,var(--background)_80%,transparent)_34%,color-mix(in_srgb,var(--background)_16%,transparent)_60%,transparent_78%)]"
+        />
+        {/* Bottom soft fade into next section */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(to_top,var(--background),transparent)]"
+        />
+      </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/detector"
-                className="group btn-primary min-h-[46px] px-7 lg:px-8 py-3 text-[14px] lg:text-[14.5px] whitespace-nowrap"
-              >
-                Analyze Your Face
-                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </Link>
-              <Link
-                href="#explore-your-style"
-                className="btn-secondary min-h-[46px] px-6 lg:px-7 py-3 text-[14px] whitespace-nowrap"
-              >
-                Explore Your Style
-              </Link>
-            </div>
-
-            <p className="text-[12.5px] text-[#7A6142] tracking-[0.02em]">
-              Select any bronze marker on the portrait to inspect facial proportions.
-            </p>
-          </motion.div>
-
-          {/* Right column: Interactive sculptural portrait with directly attached hotspot popovers */}
-          <div className="md:col-span-6">
-            <motion.figure
-              initial={{ opacity: 0.85, scale: 1.018 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.65, ease: EASE_OUT }}
-              className="relative aspect-[4/4.2] w-full max-w-[460px] lg:max-w-[490px] xl:max-w-[520px] mx-auto md:ml-auto lg:mx-auto"
+      {/* Interactive Glowing Dots locked to the sculpture */}
+      <div
+        role="group"
+        aria-label="Interactive facial proportion dots"
+        className="pointer-events-none hidden lg:block absolute inset-0 z-20"
+      >
+        {HERO_HOTSPOTS.map((spot, idx) => {
+          const isActive = activeId === spot.id;
+          const style = {
+            left: `${spot.x}%`,
+            top: `${spot.y}%`,
+            '--hotspot-ring-delay': `${idx * 650}ms`,
+          } as CSSProperties;
+          return (
+            <button
+              key={spot.id}
+              ref={(el) => {
+                hotspotRefs.current[idx] = el;
+              }}
+              type="button"
+              aria-label={`${spot.label} — click to inspect`}
+              aria-expanded={isActive}
+              data-active={isActive}
+              onClick={() => setActiveId(isActive ? null : spot.id)}
+              onKeyDown={(e) => handleHotspotKeyDown(e, idx)}
+              style={style}
+              className="hero-hotspot pointer-events-auto absolute flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             >
-              {/* Clipped portrait layer */}
-              <div className="absolute inset-0 overflow-hidden rounded-[22px] bg-[#E8E2D8]">
-                {!imageFailed ? (
-                  <motion.div
-                    animate={
-                      prefersReducedMotion
-                        ? { x: 0, y: 0 }
-                        : { x: tilt.x * -2.2, y: tilt.y * -1.6 }
-                    }
-                    transition={{ type: 'spring', stiffness: 120, damping: 26 }}
-                    className="w-full h-full"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={EDITORIAL_PLATES.heroBust.src}
-                      alt={EDITORIAL_PLATES.heroBust.alt}
-                      referrerPolicy="no-referrer"
-                      onError={() => setImageFailed(true)}
-                      className="w-full h-full object-cover scale-[1.24] object-[58%_30%]"
-                    />
-                  </motion.div>
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-10 text-center text-[#7A6142]">
-                    <span className="font-serif text-[32px] text-[#242522]">Mirelle</span>
-                    <span className="text-[13px] mt-2">Sculptural proportion study</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Purposeful SVG overlay: active facial zone highlight + short ticks + desktop leader line to popover */}
-              <svg
-                viewBox="0 0 100 105"
-                preserveAspectRatio="xMidYMid slice"
+              <span className="hero-hotspot-ring" aria-hidden="true" />
+              <span
+                className="hero-hotspot-ring"
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+                style={{ animationDelay: `${idx * 650 + 1400}ms` }}
+              />
+              <span
+                aria-hidden="true"
+                className="hero-hotspot-core relative flex h-6 w-6 items-center justify-center rounded-full"
               >
-                <AnimatePresence initial={false}>
-                  {activeId === 'forehead' && (
-                    <motion.g
-                      key="zone-forehead"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: EASE_OUT }}
-                    >
-                      <path
-                        d="M 37.5 31.5 Q 49.5 19.5 62 31.5"
-                        fill="none"
-                        stroke="#B99A72"
-                        strokeWidth="0.6"
-                        strokeOpacity="0.92"
-                      />
-                      <line
-                        x1="38.5"
-                        y1="38"
-                        x2="61.5"
-                        y2="38"
-                        stroke="#242522"
-                        strokeWidth="0.32"
-                        strokeOpacity="0.45"
-                        strokeDasharray="1.4 1.3"
-                      />
-                    </motion.g>
-                  )}
-
-                  {activeId === 'cheekbones' && (
-                    <motion.g
-                      key="zone-cheekbones"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: EASE_OUT }}
-                    >
-                      <line
-                        x1="35"
-                        y1="52.3"
-                        x2="65.5"
-                        y2="52.3"
-                        stroke="#B99A72"
-                        strokeWidth="0.52"
-                        strokeOpacity="0.88"
-                        strokeDasharray="1.5 1.3"
-                      />
-                      <circle cx="35" cy="52.3" r="0.95" fill="#FAF9F6" stroke="#242522" strokeWidth="0.34" />
-                      <circle cx="65.5" cy="52.3" r="0.95" fill="#B99A72" stroke="#242522" strokeWidth="0.34" />
-                    </motion.g>
-                  )}
-
-                  {activeId === 'jawline' && (
-                    <motion.g
-                      key="zone-jawline"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: EASE_OUT }}
-                    >
-                      <path
-                        d="M 35.8 59.5 Q 37.5 67 44 71"
-                        fill="none"
-                        stroke="#B99A72"
-                        strokeWidth="0.65"
-                        strokeOpacity="0.95"
-                      />
-                      <path
-                        d="M 64.2 59.5 Q 62.5 67 56 71"
-                        fill="none"
-                        stroke="#B99A72"
-                        strokeWidth="0.55"
-                        strokeOpacity="0.72"
-                        strokeDasharray="1.4 1.2"
-                      />
-                    </motion.g>
-                  )}
-
-                  {activeId === 'chin' && (
-                    <motion.g
-                      key="zone-chin"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: EASE_OUT }}
-                    >
-                      <path
-                        d="M 44 70.2 Q 50.2 75 56.4 70.2"
-                        fill="none"
-                        stroke="#B99A72"
-                        strokeWidth="0.65"
-                        strokeOpacity="0.95"
-                      />
-                      <line
-                        x1="46.5"
-                        y1="74.5"
-                        x2="53.9"
-                        y2="74.5"
-                        stroke="#242522"
-                        strokeWidth="0.32"
-                        strokeOpacity="0.48"
-                      />
-                    </motion.g>
-                  )}
-                </AnimatePresence>
-
-                {/* Short delicate ticks tying each marker to its anatomical point */}
-                {HERO_HOTSPOTS.map((spot) => {
-                  const isActive = activeId === spot.id;
-                  const dotSvgY = spot.y * 1.05;
-                  return (
-                    <line
-                      key={spot.id}
-                      x1={spot.x}
-                      y1={dotSvgY}
-                      x2={spot.tickX}
-                      y2={spot.tickY}
-                      stroke={isActive ? '#242522' : '#B99A72'}
-                      strokeWidth={isActive ? '0.45' : '0.35'}
-                      strokeOpacity={isActive ? '0.9' : '0.72'}
-                    />
-                  );
-                })}
-
-                {/* Active desktop leader line connecting the selected dot directly to its popover */}
-                <motion.line
-                  key={`leader-${activeHotspot.id}`}
-                  x1={activeHotspot.x}
-                  y1={activeHotspot.y * 1.05}
-                  x2={activeHotspot.popoverLineEnd[0]}
-                  y2={activeHotspot.popoverLineEnd[1]}
-                  stroke="#242522"
-                  strokeWidth="0.38"
-                  strokeOpacity="0.72"
-                  initial={{ pathLength: 0.25, opacity: 0.35 }}
-                  animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: EASE_OUT }}
-                  className="hidden lg:block"
+                <span
+                  className="hero-hotspot-dot block rounded-full"
+                  style={{ width: isActive ? 10 : 7, height: isActive ? 10 : 7 }}
                 />
-              </svg>
+              </span>
+            </button>
+          );
+        })}
 
-              {/* Four clickable champagne-bronze markers positioned directly on the sculptural face */}
-              {HERO_HOTSPOTS.map((spot, idx) => {
-                const isActive = activeId === spot.id;
-                return (
-                  <motion.button
-                    key={spot.id}
-                    ref={(el) => {
-                      hotspotRefs.current[idx] = el;
-                    }}
-                    type="button"
-                    aria-label={`${spot.label} — show explanation`}
-                    aria-pressed={isActive}
-                    aria-controls="hero-hotspot-popover"
-                    onClick={() => setActiveId(spot.id)}
-                    onKeyDown={(e) => handleHotspotKeyDown(e, idx)}
-                    initial={{ opacity: 0, scale: 0.7 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.36, delay: 0.25 + idx * 0.06, ease: EASE_OUT }}
-                    style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-                    className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242522]"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`relative flex items-center justify-center w-5 h-5 rounded-full transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-125 ${
-                        mounted && !isActive && prefersReducedMotion === false ? 'hotspot-pulse' : ''
-                      }`}
-                    >
-                      <span
-                        className={`block rounded-full transition-[width,height,background-color,box-shadow] duration-200 ${
-                          isActive
-                            ? 'w-3.5 h-3.5 bg-[#242522] ring-2 ring-[#B99A72] ring-offset-2 ring-offset-[#FAF9F6]'
-                            : 'w-2.5 h-2.5 bg-[#B99A72] ring-[1.5px] ring-[#FAF9F6] shadow-[0_1px_5px_rgba(36,37,34,0.32)] group-hover:bg-[#242522]'
-                        }`}
-                      />
-                    </span>
-                  </motion.button>
-                );
-              })}
+        {/* Leader line connecting active glowing dot to popup */}
+        {activeHotspot && (
+          <svg
+            aria-hidden="true"
+            viewBox={`0 0 ${PLATE_W} ${PLATE_H}`}
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+          >
+            <path
+              key={activeHotspot.id}
+              d={getCalloutLeader(activeHotspot)}
+              pathLength={1}
+              fill="none"
+              stroke="var(--callout-leader)"
+              strokeWidth="1.2"
+              vectorEffect="non-scaling-stroke"
+              className="hero-callout-leader"
+            />
+          </svg>
+        )}
 
-              {/* Single attached editorial popover — updates content & position immediately with no disappearing gap */}
-              <div
-                id="hero-hotspot-popover"
-                role="region"
-                aria-live="polite"
-                aria-label={`${activeHotspot.label} proportion note`}
-                className={`pointer-events-none absolute z-30 inset-x-3 bottom-3 lg:inset-auto lg:w-[196px] ${activeHotspot.desktopPopoverClass}`}
-              >
-                <motion.div
-                  key={activeHotspot.id}
-                  initial={mounted && !prefersReducedMotion ? { opacity: 0.72, y: 3, scale: 0.99 } : false}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT }}
-                  className="rounded-[14px] bg-[#FAF9F6]/96 backdrop-blur-sm border border-[#DDD5C8] px-3.5 py-2.5 shadow-[0_12px_28px_-12px_rgba(36,37,34,0.2)] space-y-1"
+        {/* Interactive Pop-up Card explaining the clicked landmark */}
+        <AnimatePresence mode="wait">
+          {activeHotspot && (
+            <motion.div
+              key={activeHotspot.id}
+              role="dialog"
+              aria-label={`${activeHotspot.label} explanation`}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 4, scale: 0.97 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: EASE_OUT }}
+              style={{
+                left: `${activeHotspot.popup.x}%`,
+                top: `${activeHotspot.popup.y}%`,
+              }}
+              className="hero-callout pointer-events-auto absolute z-30 w-[250px] -translate-y-1/2 rounded-[14px] border px-4 py-3.5"
+            >
+              <span aria-hidden="true" className="hero-callout-pin" />
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-serif italic text-[14px] leading-none text-[var(--accent-deep)]">
+                    {activeHotspot.index}
+                  </span>
+                  <span aria-hidden="true" className="h-px w-6 bg-[var(--callout-rule)]" />
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+                    Landmark
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveId(null)}
+                  aria-label="Close popup"
+                  className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 >
-                  <p className="text-[11px] font-medium tracking-[0.06em] text-[#7A6142] tabular-nums">
-                    {activeHotspot.index} <span aria-hidden="true">·</span> {activeHotspot.label}
-                  </p>
-                  <p className="text-[12.5px] leading-[1.48] text-[#3B3C38]">
-                    {activeHotspot.description}
-                  </p>
-                </motion.div>
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
+              <h3 className="mt-2 font-serif text-[20px] leading-tight text-[var(--text)]">
+                {activeHotspot.label}
+              </h3>
+              <p className="mt-1.5 text-[12px] leading-[1.6] text-[var(--text-secondary)]">
+                {activeHotspot.description}
+              </p>
+              <p className="mt-2.5 pt-2 border-t border-[var(--border)] text-[10.5px] font-medium text-[var(--accent-deep)]">
+                {activeHotspot.tip}
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
-              <figcaption className="sr-only">
-                Interactive sculptural face showing four selectable areas: Forehead / Hairline, Cheekbones, Jawline, and Chin.
-              </figcaption>
-            </motion.figure>
+      {/* Editorial Left Column */}
+      <div className="relative z-10 mx-auto w-full max-w-[1280px] px-5 md:px-8 lg:px-10 py-16 lg:py-24">
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0.7, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.6, ease: EASE_OUT }}
+          className="max-w-[500px] space-y-6 lg:space-y-7"
+        >
+          {/* Kicker with trailing hairline rule */}
+          <div className="flex items-center gap-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-deep)]">
+              Face Analysis &amp; Style Guide
+            </p>
+            <span aria-hidden="true" className="h-px w-14 bg-[var(--accent)]/45" />
           </div>
+
+          {/* 3-line Editorial Serif Headline */}
+          <h1
+            id="hero-title"
+            className="font-serif text-[clamp(3rem,5.4vw,4.75rem)] leading-[1.01] tracking-[-0.02em] text-[var(--text)]"
+          >
+            Discover
+            <br />
+            your <em className="italic text-[var(--accent)]">natural</em>
+            <br />
+            proportion.
+          </h1>
+
+          {/* Concise Editorial Copy */}
+          <p className="max-w-[36ch] text-[14.5px] leading-[1.7] text-[var(--text-secondary)] lg:text-[15.5px]">
+            Get personalized insights and styling guidance to find the most flattering hairstyles,
+            glasses and grooming styles for your unique features.
+          </p>
+
+          {/* CTA Row */}
+          <div className="flex flex-wrap items-center gap-5 pt-1">
+            <Link
+              href="/detector"
+              className="group btn-primary min-h-[46px] whitespace-nowrap px-7 py-2.5 text-[13.5px]"
+            >
+              Analyze Your Face
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
+
+            <Link
+              href="#explore-your-style"
+              className="group inline-flex items-center gap-2.5 text-[13.5px] font-medium text-[var(--text)] hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap"
+            >
+              Explore Styles
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--text)] transition-colors group-hover:border-[var(--accent)] group-hover:text-[var(--accent-deep)]"
+              >
+                <Play className="h-3 w-3 fill-current ml-0.5" />
+              </span>
+            </Link>
+          </div>
+
+          {/* Social Proof Row + Subtle Hint for Glowing Dots */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2">
+            <div className="flex items-center gap-3">
+              <div className="flex -space-x-2">
+                {AVATAR_SRCS.map((src, i) => (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    key={src}
+                    src={src}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-7 w-7 rounded-full object-cover object-top ring-2 ring-[var(--background)]"
+                    style={{ zIndex: AVATAR_SRCS.length - i }}
+                  />
+                ))}
+              </div>
+              <p className="text-[12px] text-[var(--text-muted)]">
+                Trusted by <span className="text-[var(--text-secondary)] font-medium">10k+ users</span> worldwide
+              </p>
+            </div>
+            <p className="hidden lg:flex items-center gap-1.5 text-[11px] text-[var(--accent-deep)]/90">
+              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]" />
+              Click glowing dots on bust to inspect
+            </p>
+          </div>
+        </motion.div>
+
+        {/* Mobile/Tablet interactive pill selector for landmarks */}
+        <div className="lg:hidden mt-8 space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {HERO_HOTSPOTS.map((spot) => {
+              const active = activeId === spot.id;
+              return (
+                <button
+                  key={spot.id}
+                  type="button"
+                  onClick={() => setActiveId(active ? null : spot.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--cta-bg)] text-[var(--cta-fg)]'
+                      : 'border-[var(--border)] bg-[var(--background)]/80 text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-[var(--cta-fg)]' : 'bg-[var(--accent)]'}`}
+                  />
+                  {spot.label.split(' / ')[0]}
+                </button>
+              );
+            })}
+          </div>
+          {activeHotspot && (
+            <div className="hero-callout rounded-[14px] border px-4 py-3">
+              <p className="font-serif text-[18px] text-[var(--text)]">{activeHotspot.label}</p>
+              <p className="mt-1 text-[12px] leading-[1.55] text-[var(--text-secondary)]">
+                {activeHotspot.description}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </section>

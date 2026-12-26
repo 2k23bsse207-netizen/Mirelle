@@ -7,31 +7,25 @@ import { EDITORIAL_PLATES } from '@/data/editorialVisuals';
 
 const PREVIEW_CARDS = [
   {
-    index: '01',
-    label: 'Cuts & layers',
     title: 'Hairstyles',
     description:
-      'Fifteen cuts across short, medium, and long lengths—with optional style direction, texture, fringe, and upkeep filters.',
+      'Find hairstyles that suit your face shape, hair texture and personal style.',
     href: '/hairstyles',
     cta: 'Explore Hairstyles',
     plate: EDITORIAL_PLATES.hairAtelier,
   },
   {
-    index: '02',
-    label: 'Optical frames',
     title: 'Glasses',
     description:
-      'Twelve frame shapes with clear guidance on how each balances your features and fits your face.',
+      'Discover frames that complement your features and enhance your look.',
     href: '/glasses?tab=eyewear',
     cta: 'Explore Glasses',
     plate: EDITORIAL_PLATES.glassesAtelier,
   },
   {
-    index: '03',
-    label: 'Optional · jaw & contours',
     title: 'Beard & Grooming',
     description:
-      'Stubble to full beard shapes organized by length and maintenance—completely optional to browse or skip.',
+      'Find the perfect grooming style for your face shape and lifestyle.',
     href: '/glasses?tab=beards',
     cta: 'Explore Grooming',
     plate: EDITORIAL_PLATES.groomingAtelier,
@@ -42,31 +36,36 @@ export function HomeStylePreviews() {
   const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({});
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2.5 max-w-xl">
-          <p className="text-[12px] font-medium tracking-[0.06em] text-[#7A6142]">
-            Explore your style
-          </p>
-          <h2 className="font-serif text-[clamp(2.2rem,3.6vw,3.1rem)] leading-[1.06] text-[#242522] text-balance">
-            Dedicated catalogues, <em className="italic text-[#B99A72]">open to all</em>.
+          <div className="flex items-center gap-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-deep)]">
+              Explore Styles
+            </p>
+            <span aria-hidden="true" className="h-px w-12 bg-[var(--accent)]/40" />
+          </div>
+          <h2 className="font-serif text-[clamp(2.1rem,3.6vw,2.95rem)] leading-[1.06] text-[var(--text)]">
+            Dedicated catalogues,
+            <br />
+            <em className="italic text-[var(--accent)]">open to all.</em>
           </h2>
         </div>
-        <p className="text-[15px] leading-[1.65] text-[#565752] max-w-md">
-          Browse every collection directly, with optional preferences you can adjust or clear anytime.
+        <p className="text-[13.5px] leading-[1.65] text-[var(--text-secondary)] max-w-[300px]">
+          Curated collections of hairstyles, glasses and grooming styles for every look.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-8 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
         {PREVIEW_CARDS.map((card) => {
           const isFailed = failedSrcs[card.plate.src];
           return (
             <Link
               key={card.href}
               href={card.href}
-              className="group flex flex-col h-full gap-5 pb-6 border-b border-[#DFD8CD] transition-[border-color,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-[#B99A72] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#242522] rounded-t-[20px]"
+              className="group flex flex-col h-full gap-4"
             >
-              <div className="overflow-hidden rounded-[20px] bg-[#ECE7DE] aspect-[4/3]">
+              <div className="overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface-strong)] aspect-[16/10]">
                 {!isFailed ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
@@ -76,33 +75,29 @@ export function HomeStylePreviews() {
                     onError={() =>
                       setFailedSrcs((prev) => ({ ...prev, [card.plate.src]: true }))
                     }
-                    className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.035]"
+                    className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
                     style={{ objectPosition: card.plate.objectPosition }}
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#7A6142]">
-                    <span className="font-serif text-[24px] text-[#242522]">{card.title}</span>
-                    <span className="text-[12.5px] mt-1">{card.label}</span>
+                  <div className="w-full h-full flex items-center justify-center p-6 text-center text-[var(--accent-deep)]">
+                    <span className="font-serif text-[22px] text-[var(--text)]">{card.title}</span>
                   </div>
                 )}
               </div>
 
-              <div className="flex-1 flex flex-col justify-between gap-5 px-0.5">
-                <div className="space-y-2">
-                  <p className="text-[12px] font-medium tracking-[0.03em] text-[#7A6142] tabular-nums">
-                    {card.index} <span aria-hidden="true">·</span> {card.label}
-                  </p>
-                  <h3 className="font-serif text-[28px] leading-tight text-[#242522] group-hover:text-[#7A6142] transition-colors duration-200">
+              <div className="flex-1 flex flex-col justify-between gap-3 px-0.5">
+                <div className="space-y-1.5">
+                  <h3 className="font-serif text-[22px] leading-snug text-[var(--text)] group-hover:text-[var(--accent-deep)] transition-colors duration-200">
                     {card.title}
                   </h3>
-                  <p className="text-[14.5px] leading-[1.66] text-[#565752]">
+                  <p className="text-[13px] leading-[1.6] text-[var(--text-secondary)]">
                     {card.description}
                   </p>
                 </div>
 
-                <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#242522] group-hover:text-[#7A6142] transition-colors duration-200 whitespace-nowrap min-h-[28px]">
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--text)] group-hover:text-[var(--accent-deep)] transition-colors duration-200 whitespace-nowrap pt-1">
                   {card.cta}
-                  <ArrowRight className="w-4 h-4 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1" />
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                 </span>
               </div>
             </Link>

@@ -8,6 +8,10 @@
     "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "tsc --noEmit",
     "test:consistency": "tsx scripts/consistency-check.ts",
+    "test:resolution": "tsx scripts/resolution-check.ts",
+    "test:phase2": "tsx scripts/phase2-check.ts",
+    "test:phase3": "tsx scripts/phase3-validation.ts",
+    "test:phase4": "tsx scripts/phase4-validation.ts",
     "clean": "rm -rf .next dist"
   },
   "dependencies": {

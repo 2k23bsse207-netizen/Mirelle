@@ -73,8 +73,8 @@ function LabelPill({
         width={estWidth}
         height={height}
         rx={height / 2}
-        fill={accent ? '#B99A72' : 'rgba(36, 37, 34, 0.88)'}
-        stroke={accent ? '#242522' : 'rgba(250, 249, 246, 0.25)'}
+        fill={accent ? 'var(--accent)' : 'rgba(36, 37, 34, 0.88)'}
+        stroke={accent ? 'var(--text)' : 'rgba(250, 249, 246, 0.25)'}
         strokeWidth={Math.max(0.8, scale)}
       />
       <text
@@ -83,7 +83,7 @@ function LabelPill({
         textAnchor="middle"
         fontSize={fontSize}
         fontWeight="700"
-        fill={accent ? '#242522' : '#FAF9F6'}
+        fill={accent ? 'var(--text)' : 'var(--background)'}
         fontFamily="var(--font-sans), sans-serif"
       >
         {text}
@@ -114,7 +114,7 @@ export function PortraitAnalysisViewer({
 
   return (
     <div className="space-y-4">
-      <div className="relative rounded-[28px] bg-[#F3F0EA] p-4 sm:p-6 flex items-center justify-center">
+      <div className="relative rounded-[28px] bg-[var(--surface)] p-4 sm:p-6 flex items-center justify-center">
         <ViewportBrackets color="rgba(185, 154, 114, 0.55)" size={18} />
 
         {/* Tightly fitted aspect container ensures SVG coordinates stay pixel-locked to the rendered image at every breakpoint */}
@@ -164,8 +164,8 @@ export function PortraitAnalysisViewer({
                         cx={lm.x * imageWidth}
                         cy={lm.y * imageHeight}
                         r={isKey ? 3.2 * unit : 1.05 * unit}
-                        fill={isKey ? '#B99A72' : '#FAF9F6'}
-                        stroke={isKey ? '#242522' : 'none'}
+                        fill={isKey ? 'var(--accent)' : 'var(--background)'}
+                        stroke={isKey ? 'var(--text)' : 'none'}
                         strokeWidth={isKey ? 0.9 * unit : 0}
                         opacity={isKey ? 0.98 : 0.62}
                       />
@@ -183,7 +183,7 @@ export function PortraitAnalysisViewer({
                         imageHeight
                       )}
                       fill="none"
-                      stroke={name === 'faceOval' ? '#B99A72' : 'rgba(250, 249, 246, 0.78)'}
+                      stroke={name === 'faceOval' ? 'var(--accent)' : 'rgba(250, 249, 246, 0.78)'}
                       strokeWidth={name === 'faceOval' ? 2.1 * unit : 1.15 * unit}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -250,7 +250,7 @@ export function PortraitAnalysisViewer({
                     <polyline
                       points={`${fhTop.x.toFixed(1)},${fhTop.y.toFixed(1)} ${brow.x.toFixed(1)},${brow.y.toFixed(1)} ${nose.x.toFixed(1)},${nose.y.toFixed(1)} ${chin.x.toFixed(1)},${chin.y.toFixed(1)}`}
                       fill="none"
-                      stroke="#B99A72"
+                      stroke="var(--accent)"
                       strokeWidth={1.45 * unit}
                       strokeDasharray={`${4.5 * unit} ${3.5 * unit}`}
                       strokeLinecap="round"
@@ -259,9 +259,9 @@ export function PortraitAnalysisViewer({
 
                     {/* Forehead span (FH) */}
                     <line x1={fhL.x} y1={fhL.y} x2={fhR.x} y2={fhR.y} stroke="rgba(36,37,34,0.48)" strokeWidth={backingStroke} />
-                    <line x1={fhL.x} y1={fhL.y} x2={fhR.x} y2={fhR.y} stroke="#FAF9F6" strokeWidth={lineStroke} />
-                    <circle cx={fhL.x} cy={fhL.y} r={nodeR * 0.85} fill="#242522" stroke="#FAF9F6" strokeWidth={1.3 * unit} />
-                    <circle cx={fhR.x} cy={fhR.y} r={nodeR * 0.85} fill="#242522" stroke="#FAF9F6" strokeWidth={1.3 * unit} />
+                    <line x1={fhL.x} y1={fhL.y} x2={fhR.x} y2={fhR.y} stroke="var(--background)" strokeWidth={lineStroke} />
+                    <circle cx={fhL.x} cy={fhL.y} r={nodeR * 0.85} fill="var(--text)" stroke="var(--background)" strokeWidth={1.3 * unit} />
+                    <circle cx={fhR.x} cy={fhR.y} r={nodeR * 0.85} fill="var(--text)" stroke="var(--background)" strokeWidth={1.3 * unit} />
                     <LabelPill
                       x={Math.min(imageWidth - 24 * unit, fhR.x + offsetSide)}
                       y={fhR.y}
@@ -271,9 +271,9 @@ export function PortraitAnalysisViewer({
 
                     {/* Cheekbone span (CB) — primary widest baseline */}
                     <line x1={cbL.x} y1={cbL.y} x2={cbR.x} y2={cbR.y} stroke="rgba(36,37,34,0.52)" strokeWidth={backingStroke * 1.15} />
-                    <line x1={cbL.x} y1={cbL.y} x2={cbR.x} y2={cbR.y} stroke="#B99A72" strokeWidth={lineStroke * 1.25} />
-                    <circle cx={cbL.x} cy={cbL.y} r={nodeR} fill="#B99A72" stroke="#242522" strokeWidth={1.4 * unit} />
-                    <circle cx={cbR.x} cy={cbR.y} r={nodeR} fill="#B99A72" stroke="#242522" strokeWidth={1.4 * unit} />
+                    <line x1={cbL.x} y1={cbL.y} x2={cbR.x} y2={cbR.y} stroke="var(--accent)" strokeWidth={lineStroke * 1.25} />
+                    <circle cx={cbL.x} cy={cbL.y} r={nodeR} fill="var(--accent)" stroke="var(--text)" strokeWidth={1.4 * unit} />
+                    <circle cx={cbR.x} cy={cbR.y} r={nodeR} fill="var(--accent)" stroke="var(--text)" strokeWidth={1.4 * unit} />
                     <LabelPill
                       x={Math.min(imageWidth - 24 * unit, cbR.x + offsetSide)}
                       y={cbR.y}
@@ -284,9 +284,9 @@ export function PortraitAnalysisViewer({
 
                     {/* Jawline span (JW) */}
                     <line x1={jwL.x} y1={jwL.y} x2={jwR.x} y2={jwR.y} stroke="rgba(36,37,34,0.48)" strokeWidth={backingStroke} />
-                    <line x1={jwL.x} y1={jwL.y} x2={jwR.x} y2={jwR.y} stroke="#FAF9F6" strokeWidth={lineStroke} />
-                    <circle cx={jwL.x} cy={jwL.y} r={nodeR * 0.85} fill="#242522" stroke="#FAF9F6" strokeWidth={1.3 * unit} />
-                    <circle cx={jwR.x} cy={jwR.y} r={nodeR * 0.85} fill="#242522" stroke="#FAF9F6" strokeWidth={1.3 * unit} />
+                    <line x1={jwL.x} y1={jwL.y} x2={jwR.x} y2={jwR.y} stroke="var(--background)" strokeWidth={lineStroke} />
+                    <circle cx={jwL.x} cy={jwL.y} r={nodeR * 0.85} fill="var(--text)" stroke="var(--background)" strokeWidth={1.3 * unit} />
+                    <circle cx={jwR.x} cy={jwR.y} r={nodeR * 0.85} fill="var(--text)" stroke="var(--background)" strokeWidth={1.3 * unit} />
                     <LabelPill
                       x={Math.min(imageWidth - 24 * unit, jwR.x + offsetSide)}
                       y={jwR.y}
@@ -295,10 +295,10 @@ export function PortraitAnalysisViewer({
                     />
 
                     {/* Left-side vertical thirds bracket markers (U / M / L) */}
-                    <circle cx={fhTop.x} cy={fhTop.y} r={nodeR * 0.78} fill="#B99A72" stroke="#242522" strokeWidth={1.1 * unit} />
-                    <circle cx={brow.x} cy={brow.y} r={nodeR * 0.6} fill="#FAF9F6" stroke="#242522" strokeWidth={unit} />
-                    <circle cx={nose.x} cy={nose.y} r={nodeR * 0.6} fill="#FAF9F6" stroke="#242522" strokeWidth={unit} />
-                    <circle cx={chin.x} cy={chin.y} r={nodeR * 0.78} fill="#B99A72" stroke="#242522" strokeWidth={1.1 * unit} />
+                    <circle cx={fhTop.x} cy={fhTop.y} r={nodeR * 0.78} fill="var(--accent)" stroke="var(--text)" strokeWidth={1.1 * unit} />
+                    <circle cx={brow.x} cy={brow.y} r={nodeR * 0.6} fill="var(--background)" stroke="var(--text)" strokeWidth={unit} />
+                    <circle cx={nose.x} cy={nose.y} r={nodeR * 0.6} fill="var(--background)" stroke="var(--text)" strokeWidth={unit} />
+                    <circle cx={chin.x} cy={chin.y} r={nodeR * 0.78} fill="var(--accent)" stroke="var(--text)" strokeWidth={1.1 * unit} />
 
                     <LabelPill
                       x={Math.max(24 * unit, cbL.x - offsetSide * 1.15)}
@@ -330,7 +330,7 @@ export function PortraitAnalysisViewer({
       {showModeToggle && canOverlay && onModeChange && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
-            className="flex w-full sm:w-auto sm:inline-flex items-center gap-1 rounded-full bg-[#F3F0EA] p-1"
+            className="flex w-full sm:w-auto sm:inline-flex items-center gap-1 rounded-full bg-[var(--surface)] p-1"
             role="tablist"
             aria-label="Portrait visualization mode"
           >
@@ -344,10 +344,10 @@ export function PortraitAnalysisViewer({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onModeChange(opt.id)}
-                  className={`flex-1 sm:flex-initial justify-center px-2.5 sm:px-4 py-2 rounded-full text-[11.5px] sm:text-[12.5px] font-medium inline-flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#242522] ${
+                  className={`flex-1 sm:flex-initial justify-center px-2.5 sm:px-4 py-2 rounded-full text-[11.5px] sm:text-[12.5px] font-medium inline-flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] ${
                     active
-                      ? 'bg-[#242522] text-[#FAF9F6] shadow-sm'
-                      : 'text-[#565752] hover:text-[#242522]'
+                      ? 'bg-[var(--text)] text-[var(--background)] shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
@@ -358,7 +358,7 @@ export function PortraitAnalysisViewer({
           </div>
 
           {analysis && (
-            <p className="text-[12px] text-[#6C6D67] tabular-nums">
+            <p className="text-[12px] text-[var(--text-muted)] tabular-nums">
               {analysis.measurements.landmarksCount} landmarks · {analysis.delegate} runtime
             </p>
           )}
@@ -366,21 +366,21 @@ export function PortraitAnalysisViewer({
       )}
 
       {showModeToggle && canOverlay && activeMode === 'measurements' && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11.5px] text-[#565752]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[11.5px] text-[var(--text-secondary)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#B99A72]" aria-hidden="true" />
-            <strong className="text-[#242522]">CB</strong> Cheekbone baseline (1.00×)
+            <span className="w-2 h-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+            <strong className="text-[var(--text)]">CB</strong> Cheekbone baseline (1.00×)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#242522]" aria-hidden="true" />
-            <strong className="text-[#242522]">FH</strong> Forehead span
+            <span className="w-2 h-2 rounded-full bg-[var(--text)]" aria-hidden="true" />
+            <strong className="text-[var(--text)]">FH</strong> Forehead span
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#242522]" aria-hidden="true" />
-            <strong className="text-[#242522]">JW</strong> Jawline span
+            <span className="w-2 h-2 rounded-full bg-[var(--text)]" aria-hidden="true" />
+            <strong className="text-[var(--text)]">JW</strong> Jawline span
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#EAE5DC] border border-[#6C6D67]" aria-hidden="true" />
+            <span className="w-2 h-2 rounded-full bg-[var(--surface-strong)] border border-[var(--text-muted)]" aria-hidden="true" />
             Vertical thirds (%)
           </span>
         </div>

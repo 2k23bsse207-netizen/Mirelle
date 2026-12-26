@@ -54,27 +54,27 @@ export function Disclosure({
 
   const containerClasses =
     variant === "dark"
-      ? "border border-[#3D3E3A] bg-[#2D2E2A]/60 text-[#FAF9F6]"
+      ? "border border-[var(--border)] bg-[var(--surface)]/60 text-[var(--background)]"
       : variant === "subtle"
-        ? "border border-[#DDD6C9] bg-[#F3F0EA]/65 text-[#242522]"
-        : "border border-[#E5DFD5] bg-white text-[#242522]";
+        ? "border border-[var(--border)] bg-[var(--surface)]/65 text-[var(--text)]"
+        : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]";
 
   const hoverClasses =
     variant === "dark"
-      ? "hover:bg-[#343631]"
-      : "hover:bg-[#F7F4EE]";
+      ? "hover:bg-[var(--text)]"
+      : "hover:bg-[var(--surface-soft)]";
 
   const subtitleClasses =
-    variant === "dark" ? "text-[#C5BDB0]" : "text-[#6E6C64]";
+    variant === "dark" ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]";
 
   const metaClasses =
-    variant === "dark" ? "text-[#D9C3A3]" : "text-[#8A6D48]";
+    variant === "dark" ? "text-[var(--accent)]" : "text-[var(--accent-deep)]";
 
   const borderTopClasses =
-    variant === "dark" ? "border-[#3D3E3A]" : "border-[#EAE5DC]";
+    variant === "dark" ? "border-[var(--border)]" : "border-[var(--surface-strong)]";
 
   const chevronClasses =
-    variant === "dark" ? "text-[#D9C3A3]" : "text-[#8A6D48]";
+    variant === "dark" ? "text-[var(--accent)]" : "text-[var(--accent-deep)]";
 
   return (
     <div className={`transition-colors ${containerClasses} ${className}`}>
@@ -84,7 +84,7 @@ export function Disclosure({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={toggle}
-        className={`flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#B99A72] sm:px-6 ${hoverClasses}`}
+        className={`flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] sm:px-6 ${hoverClasses}`}
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

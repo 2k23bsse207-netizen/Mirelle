@@ -5,6 +5,7 @@ import {
   calculateFacialMeasurements,
   classifyFaceShape,
   computeFaceBoundingBox,
+  CONFIDENCE_SCORE_BANDS,
   medianFacialMeasurements,
 } from '@/lib/faceGeometry';
 import {
@@ -15,6 +16,7 @@ import {
   evaluatePortraitQuality,
   type QualityGateOutcome,
 } from '@/lib/faceQuality';
+import { drawFrameToCanvas } from '@/lib/imagePreprocessing';
 import {
   areCaptureFramesCompatible,
   type CaptureFrameMetrics,
@@ -22,8 +24,9 @@ import {
 import type {
   AnalysisErrorCode,
   FaceAnalysisResult,
-  FacialMeasurements,
   FaceBoundingBox,
+  FaceResolutionMetrics,
+  FacialMeasurements,
   LightingAssessment,
   NormalizedLandmarkPoint,
   PoseAssessment,
@@ -288,20 +291,41 @@ function loadBitmapImage(src: string): Promise<HTMLImageElement> {
  * stays responsive on desktop and mobile while keeping normalized [0..1]
  * landmark coordinates accurately mapped to the full-resolution image.
  */
-function prepareInferenceCanvas(img: HTMLImageElement): HTMLCanvasElement {
-  const maxDim = 1024;
-  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-  const w = Math.max(1, Math.round(img.naturalWidth * scale));
-  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+export const MAX_INFERENCE_DIMENSION = 1024;
+
+export function calculateInferenceDimensions(
+  naturalWidth: number,
+  naturalHeight: number,
+  maxDim: number = MAX_INFERENCE_DIMENSION
+): { width: number; height: number; downscaled: boolean } {
+  const scale = Math.min(1, maxDim / Math.max(naturalWidth, naturalHeight));
+  const width = Math.max(1, Math.round(naturalWidth * scale));
+  const height = Math.max(1, Math.round(naturalHeight * scale));
+  return {
+    width,
+    height,
+    downscaled: width < naturalWidth || height < naturalHeight,
+  };
+}
+
+function prepareInferenceCanvas(img: HTMLImageElement): {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+} {
+  const { width: w, height: h } = calculateInferenceDimensions(
+    img.naturalWidth,
+    img.naturalHeight
+  );
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.drawImage(img, 0, 0, w, h);
+    drawFrameToCanvas(ctx, img, w, h);
   }
-  return canvas;
+  return { canvas, width: w, height: h };
 }
 
 /** Everything the existing quality pipeline produces for one analyzed frame. */
@@ -315,6 +339,7 @@ interface EvaluatedFrame {
   sharpness: SharpnessAssessment;
   qualityGate: QualityGateOutcome;
   measurements: FacialMeasurements;
+  faceResolution: FaceResolutionMetrics;
 }
 
 /**
@@ -323,13 +348,20 @@ interface EvaluatedFrame {
  * Returns raw landmarks; measurement/quality work happens separately so the
  * analysis-stage callbacks fire in their original order.
  */
+interface DetectedFrame {
+  landmarks: NormalizedLandmarkPoint[];
+  inferenceWidth: number;
+  inferenceHeight: number;
+}
+
 async function detectFrameLandmarks(
   instance: FaceLandmarker,
   delegate: 'GPU' | 'CPU',
   img: HTMLImageElement,
   cancelled: () => boolean
-): Promise<NormalizedLandmarkPoint[]> {
-  const inferenceCanvas = prepareInferenceCanvas(img);
+): Promise<DetectedFrame> {
+  const inference = prepareInferenceCanvas(img);
+  const inferenceCanvas = inference.canvas;
   let detectionResult;
   try {
     detectionResult = withTfliteInfoDemoted(() => instance.detect(inferenceCanvas));
@@ -371,11 +403,15 @@ async function detectFrameLandmarks(
     );
   }
 
-  return faces[0].map((lm) => ({
-    x: lm.x,
-    y: lm.y,
-    z: lm.z ?? 0,
-  }));
+  return {
+    landmarks: faces[0].map((lm) => ({
+      x: lm.x,
+      y: lm.y,
+      z: lm.z ?? 0,
+    })),
+    inferenceWidth: inference.width,
+    inferenceHeight: inference.height,
+  };
 }
 
 /**
@@ -386,8 +422,9 @@ async function detectFrameLandmarks(
  */
 function evaluateDetectedFrame(
   img: HTMLImageElement,
-  landmarks: NormalizedLandmarkPoint[]
+  detected: DetectedFrame
 ): EvaluatedFrame {
+  const { landmarks, inferenceWidth, inferenceHeight } = detected;
   const imageWidth = img.naturalWidth;
   const imageHeight = img.naturalHeight;
 
@@ -403,6 +440,15 @@ function evaluateDetectedFrame(
 
   const crop = checkCropVisibility(landmarks);
   const faceBox = computeFaceBoundingBox(landmarks, imageWidth, imageHeight);
+  const effectiveFaceBox = computeFaceBoundingBox(landmarks, inferenceWidth, inferenceHeight);
+  const faceResolution: FaceResolutionMetrics = {
+    originalImageWidth: imageWidth,
+    originalImageHeight: imageHeight,
+    inferenceWidth,
+    inferenceHeight,
+    originalFaceBox: faceBox,
+    effectiveFaceBox,
+  };
   const pose = assessPose(landmarks, imageWidth, imageHeight);
   const lighting = assessLightingFromImage(img, faceBox);
   const sharpness = assessSharpnessFromImage(img, faceBox);
@@ -411,6 +457,7 @@ function evaluateDetectedFrame(
     completeness,
     crop,
     faceBox,
+    faceResolution,
     pose,
     lighting,
     sharpness,
@@ -431,6 +478,7 @@ function evaluateDetectedFrame(
     imageHeight,
     landmarks,
     faceBox,
+    faceResolution,
     pose,
     lighting,
     sharpness,
@@ -462,6 +510,7 @@ function buildAnalysisResult(
     imageWidth: frame.imageWidth,
     imageHeight: frame.imageHeight,
     faceBox: frame.faceBox,
+    faceResolution: frame.faceResolution,
     landmarks: frame.landmarks,
     measurements: frame.measurements,
     primaryShape: classification.primaryShape,
@@ -516,15 +565,16 @@ export async function analyzePortraitFromUrl(
   emit('detecting_landmarks');
   await yieldFrame();
 
-  const landmarks = await detectFrameLandmarks(instance, delegate, img, cancelled);
+  const detected = await detectFrameLandmarks(instance, delegate, img, cancelled);
 
   emit('calculating_proportions');
   await yieldFrame();
 
-  const frame = evaluateDetectedFrame(img, landmarks);
+  const frame = evaluateDetectedFrame(img, detected);
   const classification = classifyFaceShape(frame.measurements, frame.pose, frame.lighting, {
     extraPenalty: frame.qualityGate.extraPenalty,
     confidenceCap: frame.qualityGate.confidenceCap,
+    unreliableMeasurements: frame.qualityGate.reliability.unreliableMeasurements,
   });
 
   return buildAnalysisResult(frame, classification);
@@ -584,7 +634,7 @@ export async function analyzePortraitFromFrames(
   emit('detecting_landmarks');
   await yieldFrame();
 
-  const primaryLandmarks = await detectFrameLandmarks(
+  const primaryDetected = await detectFrameLandmarks(
     instance,
     delegate,
     primaryImg,
@@ -594,7 +644,7 @@ export async function analyzePortraitFromFrames(
   emit('calculating_proportions');
   await yieldFrame();
 
-  const primary = evaluateDetectedFrame(primaryImg, primaryLandmarks);
+  const primary = evaluateDetectedFrame(primaryImg, primaryDetected);
 
   // Secondary frames are accepted only when they pass the same detection and
   // quality rules AND stay compatible with the primary frame's pose/position.
@@ -607,13 +657,13 @@ export async function analyzePortraitFromFrames(
     }
     let secondary: EvaluatedFrame;
     try {
-      const secondaryLandmarks = await detectFrameLandmarks(
+      const secondaryDetected = await detectFrameLandmarks(
         instance,
         delegate,
         imgs[i],
         cancelled
       );
-      secondary = evaluateDetectedFrame(imgs[i], secondaryLandmarks);
+      secondary = evaluateDetectedFrame(imgs[i], secondaryDetected);
     } catch (err) {
       // A frame that fails detection or a quality gate is incompatible with
       // the primary frame — skip it. Cancellation and unexpected errors
@@ -649,6 +699,7 @@ export async function analyzePortraitFromFrames(
   const qualityAdjustment = {
     extraPenalty: primary.qualityGate.extraPenalty,
     confidenceCap: primary.qualityGate.confidenceCap,
+    unreliableMeasurements: primary.qualityGate.reliability.unreliableMeasurements,
   };
 
   let classification = classifyFaceShape(
@@ -671,6 +722,10 @@ export async function analyzePortraitFromFrames(
     classification = {
       ...classification,
       confidenceLevel: 'borderline',
+      confidenceScore: Math.min(
+        CONFIDENCE_SCORE_BANDS.borderline.max,
+        classification.confidenceScore
+      ),
       limitations: [
         ...classification.limitations,
         'Frame agreement: the captured frames did not all rank the same leading shape, so confidence is reported as borderline. Capturing again at the guided distance may give a steadier reading.',

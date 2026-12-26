@@ -8,6 +8,7 @@ import { Disclosure } from '@/components/Disclosure';
 import { FaceShapeDiagram } from '@/components/FaceShapeDiagram';
 import { CaliperRule } from '@/components/FacialGeometryArtwork';
 import { EditorialShapePlate, ShapeProportionBars } from '@/components/InteractiveVisuals';
+import { SectionBackdrop } from '@/components/SectionBackdrop';
 import { FACE_SHAPES, FACE_SHAPE_MAP } from '@/data/faceShapes';
 import type { FaceShapeId } from '@/types/styling';
 
@@ -20,21 +21,22 @@ export function GuidesBrowser({ initialShape }: GuidesBrowserProps) {
   const shape = FACE_SHAPE_MAP[selectedShape] || FACE_SHAPES[0];
 
   return (
-    <div className="bg-[#FAF9F6]">
-      <section className="bg-[#F3F0EA]">
-        <div className="mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-12">
+    <div className="bg-[var(--background)]">
+      <section className="relative overflow-hidden bg-[var(--surface)]">
+        <SectionBackdrop variant="banner" />
+        <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-8 space-y-4">
-              <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[#7A6142]">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
                 Face Shape Library
               </p>
-              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[#242522]">
-                Six silhouettes, studied <em className="italic text-[#B99A72]">in detail</em>.
+              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[var(--text)]">
+                Six silhouettes, studied <em className="italic text-[var(--accent)]">in detail</em>.
               </h1>
             </div>
             <div className="lg:col-span-4 space-y-3">
-              <CaliperRule color="#B99A72" className="w-40 h-3" />
-              <p className="text-[14.5px] leading-relaxed text-[#565752]">
+              <CaliperRule color="var(--accent)" className="w-40 h-3" />
+              <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
                 Compare how forehead span, cheekbone width, jawline contour, and length-to-width ratio shape every styling decision.
               </p>
             </div>
@@ -60,8 +62,8 @@ export function GuidesBrowser({ initialShape }: GuidesBrowserProps) {
                 onClick={() => setSelectedShape(item.id)}
                 className={`py-4 px-3 rounded-2xl flex flex-col items-center gap-2 transition-all duration-200 cursor-pointer ${
                   active
-                    ? 'bg-[#242522] text-[#FAF9F6] shadow-[0_14px_30px_-14px_rgba(36,37,34,0.32)]'
-                    : 'bg-[#F3F0EA] text-[#242522] hover:bg-[#EAE5DC]'
+                    ? 'bg-[var(--text)] text-[var(--background)] shadow-[0_14px_30px_-14px_rgba(36,37,34,0.32)]'
+                    : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
                 }`}
               >
                 <FaceShapeDiagram
@@ -81,8 +83,8 @@ export function GuidesBrowser({ initialShape }: GuidesBrowserProps) {
 
       <section className="mx-auto max-w-[1360px] px-6 lg:px-10 py-8 lg:py-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          <div className="lg:col-span-5 rounded-[28px] bg-[#242522] text-[#FAF9F6] p-8 sm:p-12 flex flex-col items-center justify-center shadow-[0_24px_56px_-28px_rgba(36,37,34,0.38)] space-y-6">
-            <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-[#B99A72] tabular-nums">
+          <div className="lg:col-span-5 rounded-[28px] bg-[var(--text)] text-[var(--background)] p-8 sm:p-12 flex flex-col items-center justify-center shadow-[0_24px_56px_-28px_rgba(36,37,34,0.38)] space-y-6">
+            <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)] tabular-nums">
               Profile {shape.index} / 06
             </p>
             <AnimatePresence mode="wait" initial={false}>
@@ -117,57 +119,57 @@ export function GuidesBrowser({ initialShape }: GuidesBrowserProps) {
               className="lg:col-span-7 space-y-8"
             >
               <div className="space-y-4">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                   {shape.shortLine}
                 </p>
-                <h2 className="font-serif text-[clamp(2.5rem,4vw,3.6rem)] leading-none text-[#242522]">
+                <h2 className="font-serif text-[clamp(2.5rem,4vw,3.6rem)] leading-none text-[var(--text)]">
                   {shape.name} face shape
                 </h2>
-                <p className="text-[16px] leading-[1.72] text-[#565752] max-w-2xl">
+                <p className="text-[16px] leading-[1.72] text-[var(--text-secondary)] max-w-2xl">
                   {shape.description}
                 </p>
               </div>
 
-              <div className="rounded-[24px] bg-[#F3F0EA] p-6 sm:p-8 space-y-4">
-                <h3 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#7A6142]">
+              <div className="rounded-[24px] bg-[var(--surface)] p-6 sm:p-8 space-y-4">
+                <h3 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
                   Defining structural traits
                 </h3>
-                <ul className="space-y-2.5 text-[14.5px] text-[#242522]">
+                <ul className="space-y-2.5 text-[14.5px] text-[var(--text)]">
                   {shape.keyTraits.map((trait) => (
                     <li key={trait} className="flex items-start gap-3">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#B99A72] mt-2 shrink-0" aria-hidden="true" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-2 shrink-0" aria-hidden="true" />
                       <span>{trait}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <p className="font-serif italic text-[24px] leading-[1.35] text-[#242522]">
+              <p className="font-serif italic text-[24px] leading-[1.35] text-[var(--text)]">
                 “{shape.stylingGoal}”
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-[13.5px]">
-                <div className="rounded-2xl bg-[#F3F0EA] p-5 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                <div className="rounded-2xl bg-[var(--surface)] p-5 space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                     Best Haircuts
                   </p>
-                  <p className="text-[#242522] font-medium">
+                  <p className="text-[var(--text)] font-medium">
                     {shape.bestHairHighlights.join(', ')}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#F3F0EA] p-5 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                <div className="rounded-2xl bg-[var(--surface)] p-5 space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                     Best Glasses
                   </p>
-                  <p className="text-[#242522] font-medium">
+                  <p className="text-[var(--text)] font-medium">
                     {shape.bestFrameShapes.join(', ')}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#F3F0EA] p-5 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                <div className="rounded-2xl bg-[var(--surface)] p-5 space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                     Best Beard Styles
                   </p>
-                  <p className="text-[#242522] font-medium">
+                  <p className="text-[var(--text)] font-medium">
                     {shape.bestBeardStyles.join(', ')}
                   </p>
                 </div>
@@ -186,9 +188,9 @@ export function GuidesBrowser({ initialShape }: GuidesBrowserProps) {
                     ['Cheekbone width', shape.proportions.cheekboneLine],
                     ['Jawline curve', shape.proportions.jawContour],
                   ].map(([label, val]) => (
-                    <div key={label} className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                      <p className="text-[11.5px] text-[#6C6D67]">{label}</p>
-                      <p className="font-semibold text-[#242522] tabular-nums">{val}</p>
+                    <div key={label} className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                      <p className="text-[11.5px] text-[var(--text-muted)]">{label}</p>
+                      <p className="font-semibold text-[var(--text)] tabular-nums">{val}</p>
                     </div>
                   ))}
                 </div>
@@ -210,7 +212,7 @@ export function GuidesBrowser({ initialShape }: GuidesBrowserProps) {
                 </Link>
                 <Link
                   href="/detector"
-                  className="px-5 py-3.5 text-[13.5px] font-medium text-[#7A6142] hover:text-[#242522] underline underline-offset-4 whitespace-nowrap"
+                  className="px-5 py-3.5 text-[13.5px] font-medium text-[var(--accent-deep)] hover:text-[var(--text)] underline underline-offset-4 whitespace-nowrap"
                 >
                   Analyze my photo
                 </Link>

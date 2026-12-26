@@ -93,9 +93,9 @@ export function FaceShapeDiagram({
 }: FaceShapeDiagramProps) {
   const geom = SHAPE_PATHS[shape];
   const isDark = variant === 'dark';
-  const mainStroke = strokeColor ?? (isDark ? '#B99A72' : '#242522');
+  const mainStroke = strokeColor ?? (isDark ? 'var(--accent)' : 'var(--text)');
   const axisStroke = isDark ? 'rgba(185, 154, 114, 0.36)' : 'rgba(185, 154, 114, 0.52)';
-  const nodeColor = isDark ? '#FAF9F6' : '#B99A72';
+  const nodeColor = isDark ? 'var(--background)' : 'var(--accent)';
   const fillColor = isDark ? 'rgba(185, 154, 114, 0.09)' : 'rgba(185, 154, 114, 0.08)';
 
   return (
@@ -145,7 +145,7 @@ interface FrameSilhouetteProps {
 export function FrameSilhouette({
   shape,
   className = 'w-full max-w-[164px] h-12',
-  color = '#242522',
+  color = 'var(--text)',
 }: FrameSilhouetteProps) {
   return (
     <svg viewBox="0 0 180 56" fill="none" className={className} aria-hidden="true">

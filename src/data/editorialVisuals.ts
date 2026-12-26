@@ -11,6 +11,17 @@ export const EDITORIAL_PLATES = {
     alt: 'Matte porcelain sculptural bust framed in soft natural daylight for facial proportion mapping',
     objectPosition: '54% 38%',
   },
+  /** Theme-locked 16:9 hero plates: sculptural bust + monogram, ribbon and orbital backdrop. */
+  heroAtelier: {
+    light: {
+      src: '/editorial/mirelle_hero_atelier_plate_light.jpg',
+      alt: 'Porcelain sculptural bust in warm daylight with champagne drafting arc, M monogram and silk ribbons',
+    },
+    dark: {
+      src: '/editorial/mirelle_hero_atelier_plate_dark.jpg',
+      alt: 'Porcelain sculptural bust under bronze light with glowing drafting arc, M monogram and dark silk ribbons',
+    },
+  },
   analysisRelief: {
     src: '/editorial/mirelle_analysis_plaster_relief_1797882343356.jpg',
     alt: 'Architectural plaster study bust showing brow, cheekbone, and jawline lighting planes',
@@ -60,6 +71,11 @@ export const EDITORIAL_PLATES = {
     src: '/editorial/privacy_user_control_1798118870421.jpg',
     alt: 'Person reviewing their own front-facing portrait in a sunlit minimalist studio, representing personal photo control and privacy',
     objectPosition: '52% 48%',
+  },
+  porcelainStudy: {
+    src: '/editorial/privacy_porcelain_portrait_1798108189712.jpg',
+    alt: 'Matte porcelain bust with fine champagne-gold facial proportion drafting lines on a warm plaster ground',
+    objectPosition: '50% 40%',
   },
 } as const;
 

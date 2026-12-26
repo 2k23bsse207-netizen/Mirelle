@@ -39,7 +39,9 @@ export type GuidanceCode =
   | 'poor_lighting'
   | 'overexposed'
   | 'uneven_lighting'
+  | 'lighting_unavailable'
   | 'blurry'
+  | 'sharpness_unavailable'
   | 'moving'
   | 'ready';
 
@@ -188,8 +190,8 @@ export function createInitialGuidance(): LiveGuidanceResult {
       { id: 'distance', label: 'Distance', ok: false },
       { id: 'pose', label: 'Head angle', ok: false },
       { id: 'visible', label: 'Unobstructed', ok: false },
-      { id: 'lighting', label: 'Lighting', ok: true },
-      { id: 'sharpness', label: 'Sharp & steady', ok: true },
+      { id: 'lighting', label: 'Lighting', ok: false },
+      { id: 'sharpness', label: 'Sharp & steady', ok: false },
     ],
     faceBox: null,
     pose: null,
@@ -200,6 +202,18 @@ export function createInitialGuidance(): LiveGuidanceResult {
     canAutoCapture: false,
     isSuboptimal: true,
   };
+}
+
+function isLightingAcceptable(lighting: LightingAssessment | null): boolean {
+  return Boolean(lighting && lighting.status === 'optimal');
+}
+
+function isSharpnessAcceptable(sharpness: SharpnessAssessment | null): boolean {
+  if (!sharpness || sharpness.status === 'unavailable') return false;
+  return !(
+    sharpness.status === 'blurry' &&
+    sharpness.score < LIVE_GUIDANCE_THRESHOLDS.minLiveSharpnessScore
+  );
 }
 
 /**
@@ -327,8 +341,8 @@ export function evaluateLiveGuidance(params: {
         { id: 'distance', label: 'Distance', ok: false },
         { id: 'pose', label: 'Head angle', ok: false },
         { id: 'visible', label: 'Unobstructed', ok: false },
-        { id: 'lighting', label: 'Lighting', ok: true },
-        { id: 'sharpness', label: 'Sharp & steady', ok: true },
+        { id: 'lighting', label: 'Lighting', ok: false },
+        { id: 'sharpness', label: 'Sharp & steady', ok: false },
       ],
       faceBox: null,
       pose: null,
@@ -358,8 +372,8 @@ export function evaluateLiveGuidance(params: {
         { id: 'distance', label: 'Distance', ok: false },
         { id: 'pose', label: 'Head angle', ok: false },
         { id: 'visible', label: 'Unobstructed', ok: false },
-        { id: 'lighting', label: 'Lighting', ok: !lighting || lighting.status === 'optimal' },
-        { id: 'sharpness', label: 'Sharp & steady', ok: true },
+        { id: 'lighting', label: 'Lighting', ok: isLightingAcceptable(lighting) },
+        { id: 'sharpness', label: 'Sharp & steady', ok: isSharpnessAcceptable(sharpness) },
       ],
       faceBox: null,
       pose: null,
@@ -434,13 +448,13 @@ export function evaluateLiveGuidance(params: {
   const isLookingDown = pitchRatio > LIVE_GUIDANCE_THRESHOLDS.maxPitchRatio;
   const poseOk = !isTurned && !isTilted && !isLookingUp && !isLookingDown;
 
-  // Lighting & live sharpness/motion checks
-  const lightingOk = !lighting || lighting.status === 'optimal';
+  // Lighting & live sharpness/motion checks: missing or failed checks stay unknown, never healthy.
+  const lightingOk = isLightingAcceptable(lighting);
   const isBlurry =
     sharpness !== null &&
     sharpness.status === 'blurry' &&
     sharpness.score < LIVE_GUIDANCE_THRESHOLDS.minLiveSharpnessScore;
-  const sharpnessOk = !isBlurry && !motion.isMoving;
+  const sharpnessOk = isSharpnessAcceptable(sharpness) && !motion.isMoving;
 
   const metrics: LiveGuidanceMetrics = {
     heightRatio: Math.round(heightRatio * 1000) / 1000,
@@ -515,15 +529,21 @@ export function evaluateLiveGuidance(params: {
   } else if (isLookingDown) {
     code = 'pitch_up';
     primaryMessage = 'Raise your chin slightly.';
-  } else if (lighting && lighting.status === 'dim') {
+  } else if (!lighting || lighting.status === 'unavailable') {
+    code = 'lighting_unavailable';
+    primaryMessage = 'Lighting check unavailable — face a steady light source.';
+  } else if (lighting.status === 'dim') {
     code = 'poor_lighting';
     primaryMessage = 'More light needed — face a window or brighter light.';
-  } else if (lighting && lighting.status === 'bright') {
+  } else if (lighting.status === 'bright') {
     code = 'overexposed';
     primaryMessage = 'Lighting is too bright — step into softer indirect light.';
-  } else if (lighting && lighting.status === 'uneven') {
+  } else if (lighting.status === 'uneven') {
     code = 'uneven_lighting';
     primaryMessage = 'Lighting is uneven — turn toward softer frontal light.';
+  } else if (!sharpness || sharpness.status === 'unavailable') {
+    code = 'sharpness_unavailable';
+    primaryMessage = 'Focus check unavailable — hold still while the camera adjusts.';
   } else if (isBlurry) {
     code = 'blurry';
     primaryMessage = 'Hold still — camera image looks slightly blurry.';
@@ -542,10 +562,13 @@ export function evaluateLiveGuidance(params: {
       ? 'Ready'
       : code === 'moving'
         ? 'Hold still'
-        : code === 'poor_lighting' || code === 'overexposed' || code === 'uneven_lighting'
+        : code === 'poor_lighting' ||
+            code === 'overexposed' ||
+            code === 'uneven_lighting' ||
+            code === 'lighting_unavailable'
           ? 'Check lighting'
-          : code === 'blurry'
-            ? 'Low focus'
+          : code === 'blurry' || code === 'sharpness_unavailable'
+            ? 'Check focus'
             : 'Adjust position',
     primaryMessage,
     checks: [

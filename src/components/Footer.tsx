@@ -1,90 +1,138 @@
+import { Instagram, Youtube } from 'lucide-react';
 import Link from 'next/link';
-import { CaliperRule } from './FacialGeometryArtwork';
 
 export function Footer() {
   return (
-    <footer className="bg-[#F3F0EA] text-[#242522]">
-      <div className="mx-auto max-w-[1360px] px-6 lg:px-10 pt-20 pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 lg:gap-16">
-          <div className="md:col-span-5 space-y-5">
+    <footer className="relative overflow-hidden bg-[var(--background)] border-t border-[var(--border)] text-[var(--text)]">
+      <div className="relative z-10 mx-auto max-w-[1280px] px-5 md:px-8 lg:px-10 pt-14 pb-10">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12 items-start">
+          {/* Brand monogram + wordmark */}
+          <div className="md:col-span-4 flex items-center gap-4">
             <Link
               href="/"
-              className="font-serif text-[44px] leading-none tracking-[0.01em] text-[#242522] inline-block"
+              aria-label="Mirelle home"
+              className="font-serif text-[52px] leading-none tracking-[-0.04em] text-[var(--accent)] opacity-90"
             >
-              Mirelle
+              M
             </Link>
-            <p className="text-[14.5px] leading-[1.7] text-[#565752] max-w-sm">
-              A modern beauty-technology studio dedicated to understanding facial proportions and matching hairstyles, eyewear, and grooming with clarity.
-            </p>
-            <div className="max-w-[170px] pt-1">
-              <CaliperRule color="#B99A72" />
+            <div>
+              <Link
+                href="/"
+                className="font-serif text-[22px] leading-tight tracking-[0.01em] text-[var(--text)] block"
+              >
+                Mirelle
+              </Link>
+              <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                Understand. Style. Be You.
+              </p>
             </div>
           </div>
 
-          <div className="md:col-span-2 md:col-start-7 space-y-4">
-            <h4 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
-              Studio
+          {/* Three link columns */}
+          <div className="md:col-span-2 space-y-3">
+            <h4 className="text-[12.5px] font-semibold text-[var(--text)]">
+              Quick Links
             </h4>
-            <ul className="space-y-3 text-[14px] text-[#242522]">
+            <ul className="space-y-2 text-[12.5px] text-[var(--text-secondary)]">
               <li>
-                <Link href="/detector" className="editorial-link inline-block hover:text-[#7A6142] transition-colors">
-                  Photo Detector
+                <Link href="/detector" className="hover:text-[var(--text)] transition-colors">
+                  Detector
                 </Link>
               </li>
               <li>
-                <Link href="/results" className="editorial-link inline-block hover:text-[#7A6142] transition-colors">
-                  Results &amp; Brief
-                </Link>
-              </li>
-              <li>
-                <Link href="/guides" className="editorial-link inline-block hover:text-[#7A6142] transition-colors">
-                  Shape Library
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="md:col-span-2 space-y-4">
-            <h4 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
-              Styling
-            </h4>
-            <ul className="space-y-3 text-[14px] text-[#242522]">
-              <li>
-                <Link href="/hairstyles" className="editorial-link inline-block hover:text-[#7A6142] transition-colors">
+                <Link href="/hairstyles" className="hover:text-[var(--text)] transition-colors">
                   Hairstyles
                 </Link>
               </li>
               <li>
-                <Link href="/glasses?tab=eyewear" className="editorial-link inline-block hover:text-[#7A6142] transition-colors">
+                <Link href="/glasses" className="hover:text-[var(--text)] transition-colors">
                   Glasses
-                </Link>
-              </li>
-              <li>
-                <Link href="/glasses?tab=beards" className="editorial-link inline-block hover:text-[#7A6142] transition-colors">
-                  Beard &amp; Grooming
-                </Link>
-              </li>
-              <li>
-                <Link href="/try-on" className="editorial-link inline-block hover:text-[#7A6142] transition-colors">
-                  Virtual Try-On
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="md:col-span-2 space-y-4">
-            <h4 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
-              Privacy
+          <div className="md:col-span-2 space-y-3">
+            <h4 className="text-[12.5px] font-semibold text-[var(--text)]">
+              Resources
             </h4>
-            <p className="text-[13.5px] leading-[1.65] text-[#565752]">
-              Face analysis runs privately on your device. Optional Virtual Try-On sends your selected photo to Google Gemini only after your explicit consent, and Mirelle never saves it.
-            </p>
+            <ul className="space-y-2 text-[12.5px] text-[var(--text-secondary)]">
+              <li>
+                <Link href="/guides" className="hover:text-[var(--text)] transition-colors">
+                  Guides
+                </Link>
+              </li>
+              <li>
+                <Link href="/try-on" className="hover:text-[var(--text)] transition-colors">
+                  Try-On
+                </Link>
+              </li>
+              <li>
+                <Link href="/results" className="hover:text-[var(--text)] transition-colors">
+                  My Results
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-2 space-y-3">
+            <h4 className="text-[12.5px] font-semibold text-[var(--text)]">
+              Support
+            </h4>
+            <ul className="space-y-2 text-[12.5px] text-[var(--text-secondary)]">
+              <li>
+                <Link href="/guides" className="hover:text-[var(--text)] transition-colors">
+                  FAQ
+                </Link>
+              </li>
+              <li>
+                <Link href="/#privacy-and-trust" className="hover:text-[var(--text)] transition-colors">
+                  Privacy
+                </Link>
+              </li>
+              <li>
+                <Link href="/detector" className="hover:text-[var(--text)] transition-colors">
+                  Contact
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Social circles */}
+          <div className="md:col-span-2 flex md:justify-end items-center gap-2.5">
+            <a
+              href="https://instagram.com"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Instagram"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)]/20 text-[var(--accent-deep)] hover:bg-[var(--accent)] hover:text-[var(--cta-fg)] transition-colors"
+            >
+              <Instagram className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href="https://youtube.com"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="YouTube"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)]/20 text-[var(--accent-deep)] hover:bg-[var(--accent)] hover:text-[var(--cta-fg)] transition-colors"
+            >
+              <Youtube className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href="https://x.com"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="X"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)]/20 text-[var(--accent-deep)] hover:bg-[var(--accent)] hover:text-[var(--cta-fg)] transition-colors text-[12px] font-semibold"
+            >
+              𝕏
+            </a>
           </div>
         </div>
 
-        <div className="mt-16 pt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[12.5px] text-[#6C6D67]">
-          <p>© {new Date().getFullYear()} Mirelle. Editorial face proportion &amp; styling studio.</p>
-          <p>Private on-device analysis · Optional Virtual Try-On</p>
+        <div className="mt-10 pt-5 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+          <p>© {new Date().getFullYear()} Mirelle. All rights reserved.</p>
+          <p>Beauty through understanding.</p>
         </div>
       </div>
     </footer>

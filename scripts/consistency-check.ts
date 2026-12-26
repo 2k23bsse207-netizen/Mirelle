@@ -114,7 +114,7 @@ function outlineHalfWidth(yFrac: number, spec: FaceSpec): number {
 }
 
 /**
- * Builds 478 landmarks in face units (cheek width = 1, foreheadTop at y=0,
+ * Builds 478 landmarks in face units (cheek width = 1, upper forehead at y=0,
  * chin at y=F). The 21 measurement/pose anchors get exact positions; the face
  * oval loop (which drives the bounding box) interpolates through them.
  */
@@ -126,7 +126,7 @@ function buildFaceUnitLandmarks(spec: FaceSpec): FaceUnitPoint[] {
   };
 
   // Measurement / pose anchors (y as fraction of face height)
-  put(LANDMARK_INDICES.foreheadTop, 0, 0, 0.04);
+  put(LANDMARK_INDICES.upperForehead, 0, 0, 0.04);
   put(LANDMARK_INDICES.glabella, 0, 0.34, 0.1);
   put(LANDMARK_INDICES.noseTip, 0, 0.6, 0.24);
   put(LANDMARK_INDICES.noseBase, 0, 0.68, 0.16);
@@ -150,7 +150,7 @@ function buildFaceUnitLandmarks(spec: FaceSpec): FaceUnitPoint[] {
 
   // Face oval: interpolate unanchored loop points between the anchors above
   const rightAnchors: Array<[number, number]> = [
-    [LANDMARK_INDICES.foreheadTop, 0],
+    [LANDMARK_INDICES.upperForehead, 0],
     [LANDMARK_INDICES.templeRight, 0.14],
     [LANDMARK_INDICES.foreheadRight, 0.24],
     [LANDMARK_INDICES.cheekAltRight, 0.43],
@@ -185,7 +185,7 @@ function buildFaceUnitLandmarks(spec: FaceSpec): FaceUnitPoint[] {
     [LANDMARK_INDICES.cheekAltLeft, 0.43],
     [LANDMARK_INDICES.foreheadLeft, 0.24],
     [LANDMARK_INDICES.templeLeft, 0.14],
-    [LANDMARK_INDICES.foreheadTop, 0],
+    [LANDMARK_INDICES.upperForehead, 0],
   ];
   const leftUnknowns = [
     [148, 176],
@@ -314,8 +314,8 @@ const sd = (v: number[]) => {
 const round = (n: number, d = 3) => Number(n.toFixed(d));
 
 /** P(two independent captures agree) = Σ p_shape². */
-function pairwiseAgreement(shapes: string[]): number {
-  const counts = new Map<string, number>();
+function pairwiseAgreement(shapes: Array<string | null>): number {
+  const counts = new Map<string | null, number>();
   for (const s of shapes) counts.set(s, (counts.get(s) ?? 0) + 1);
   let acc = 0;
   for (const n of counts.values()) acc += (n / shapes.length) ** 2;
@@ -640,15 +640,15 @@ function main(): void {
     label: string;
     legacyLw: number[];
     newLw: number[];
-    legacyShapes: string[];
-    newShapes: string[];
+    legacyShapes: Array<string | null>;
+    newShapes: Array<string | null>;
   }> = [];
 
   for (const sc of scenarios) {
     const legacyLw: number[] = [];
     const newLw: number[] = [];
-    const legacyShapes: string[] = [];
-    const newShapes: string[] = [];
+    const legacyShapes: Array<string | null> = [];
+    const newShapes: Array<string | null> = [];
     for (let i = 0; i < N; i += 1) {
       const rngBase = 1000 + i * 7;
       const frames = [0, 1, 2].map((k) =>
@@ -685,8 +685,8 @@ function main(): void {
   // ---- Typical (non-boundary) face: agreement should be high -------------
   section('BEFORE vs AFTER: typical face (L/W = 1.30, clear margin), N=300');
   {
-    const legacyShapes: string[] = [];
-    const newShapes: string[] = [];
+    const legacyShapes: Array<string | null> = [];
+    const newShapes: Array<string | null> = [];
     const legacyLw: number[] = [];
     const newLw: number[] = [];
     for (let i = 0; i < N; i += 1) {

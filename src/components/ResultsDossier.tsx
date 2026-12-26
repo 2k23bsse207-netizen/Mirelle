@@ -17,6 +17,7 @@ import { CaliperRule, ContourProfileMark, ViewportBrackets } from '@/components/
 import { PortraitAnalysisViewer } from '@/components/PortraitAnalysisViewer';
 import { FrameSilhouette } from '@/components/FaceShapeDiagram';
 import { BeardMiniVisual, HairstyleSilhouetteVisual } from '@/components/InteractiveVisuals';
+import { SectionBackdrop } from '@/components/SectionBackdrop';
 import {
   RecommendationDetailDrawer,
   type AnyScoredRecommendation,
@@ -32,13 +33,14 @@ import {
 export function ResultsDossier() {
   const { uploadedPhoto, preferences, updatePreference, resetPreferences, stylingPlan } =
     usePortrait();
-  const [overlayMode, setOverlayMode] = useState<AnalysisOverlayMode>('original');
+  const [overlayMode, setOverlayMode] = useState<AnalysisOverlayMode>('measurements');
   const [selectedRec, setSelectedRec] = useState<AnyScoredRecommendation | null>(null);
 
   const analysis = uploadedPhoto?.analysis ?? null;
-  const primaryProfile = analysis ? FACE_SHAPE_MAP[analysis.primaryShape] : null;
+  const primaryProfile =
+    analysis?.primaryShape ? FACE_SHAPE_MAP[analysis.primaryShape] : null;
   const secondaryProfile =
-    analysis && analysis.secondaryShape ? FACE_SHAPE_MAP[analysis.secondaryShape] : null;
+    analysis?.secondaryShape ? FACE_SHAPE_MAP[analysis.secondaryShape] : null;
 
   const hasRealAnalysis = Boolean(analysis);
 
@@ -63,29 +65,30 @@ export function ResultsDossier() {
   ].filter(Boolean).length;
 
   return (
-    <div className="bg-[#FAF9F6]">
-      <section className="bg-[#F3F0EA]">
-        <div className="mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-12">
+    <div className="animate-page-enter bg-[var(--background)]">
+      <section className="relative overflow-hidden bg-[var(--surface)]">
+        <SectionBackdrop variant="banner" />
+        <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-8 space-y-4">
-              <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[#7A6142]">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
                 {analysis ? 'Your Personal Results' : 'Face Shape Results'}
               </p>
-              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[#242522]">
+              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[var(--text)]">
                 {analysis ? (
                   <>
-                    Your face shape &amp; <em className="italic text-[#B99A72]">styling guide</em>.
+                    Your face shape &amp; <em className="italic text-[var(--accent)]">styling guide</em>.
                   </>
                 ) : (
                   <>
-                    Your results, <em className="italic text-[#B99A72]">ready for your photo</em>.
+                    Your results, <em className="italic text-[var(--accent)]">ready for your photo</em>.
                   </>
                 )}
               </h1>
             </div>
             <div className="lg:col-span-4 space-y-3">
-              <CaliperRule color="#B99A72" className="w-40 h-3" />
-              <p className="text-[14.5px] leading-relaxed text-[#565752]">
+              <CaliperRule color="var(--accent)" className="w-40 h-3" />
+              <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
                 {analysis
                   ? 'Start with your plain-English summary and top style picks. Open the expandable sections below anytime for full measurements and details.'
                   : 'Mirelle never guesses or simulates results. Analyze a clear front-facing photo to see your face shape and tailored styling ideas.'}
@@ -99,7 +102,7 @@ export function ResultsDossier() {
         {!uploadedPhoto || !analysis || !primaryProfile ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
             <div className="lg:col-span-5 space-y-4">
-              <div className="relative rounded-[28px] bg-[#F3F0EA] min-h-[390px] lg:aspect-[4/4.1] flex items-center justify-center overflow-hidden">
+              <div className="relative rounded-[28px] bg-[var(--surface)] min-h-[390px] lg:aspect-[4/4.1] flex items-center justify-center overflow-hidden">
                 <ViewportBrackets
                   color={uploadedPhoto ? 'rgba(250, 249, 246, 0.72)' : 'rgba(185, 154, 114, 0.5)'}
                   size={18}
@@ -113,12 +116,12 @@ export function ResultsDossier() {
                   />
                 ) : (
                   <div className="p-10 text-center space-y-5 flex flex-col items-center">
-                    <ContourProfileMark stroke="#B99A72" className="w-24 h-32" />
+                    <ContourProfileMark stroke="var(--accent)" className="w-24 h-32" />
                     <div className="space-y-2">
-                      <p className="font-serif text-[26px] text-[#242522]">
+                      <p className="font-serif text-[26px] text-[var(--text)]">
                         No photo analyzed yet
                       </p>
-                      <p className="text-[13.5px] text-[#565752] leading-relaxed max-w-[260px]">
+                      <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed max-w-[260px]">
                         Upload a clear front-facing photo or use your camera in the detector studio.
                       </p>
                     </div>
@@ -129,24 +132,28 @@ export function ResultsDossier() {
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-[12.5px] text-[#6C6D67] px-2">
-                <Lock className="w-3.5 h-3.5 text-[#7A6142]" />
+              <div className="flex items-center gap-2 text-[12.5px] text-[var(--text-muted)] px-2">
+                <Lock className="w-3.5 h-3.5 text-[var(--accent-deep)]" />
                 <span>Photos stay temporarily inside your browser only</span>
               </div>
             </div>
 
             <div className="lg:col-span-7 space-y-6">
-              <div className="rounded-[28px] p-8 sm:p-10 bg-[#242522] text-[#FAF9F6] space-y-4">
-                <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-[#B99A72]">
+              <div className="rounded-[28px] p-8 sm:p-10 bg-[var(--text)] text-[var(--background)] space-y-4">
+                <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">
                   Step 1 of 2
                 </p>
-                <h2 className="font-serif text-[34px] leading-tight text-[#FAF9F6]">
-                  {uploadedPhoto
-                    ? 'A clear single face could not be measured from this photo'
-                    : 'Your personal styling brief appears here'}
+                <h2 className="font-serif text-[34px] leading-tight text-[var(--background)]">
+                  {analysis && !primaryProfile
+                    ? 'Reliable measurements were too limited to assign a shape'
+                    : uploadedPhoto
+                      ? 'A clear single face could not be measured from this photo'
+                      : 'Your personal styling brief appears here'}
                 </h2>
-                <p className="text-[15px] leading-[1.7] text-[#FAF9F6]/75">
-                  Once your photo is analyzed on-device, you’ll see your estimated face shape, plain-English notes, and matched haircut, glasses, and beard ideas.
+                <p className="text-[15px] leading-[1.7] text-[var(--background)]/75">
+                  {analysis && !primaryProfile
+                    ? analysis.summary
+                    : 'Once your photo is analyzed on-device, you’ll see your estimated face shape, plain-English notes, and matched haircut, glasses, and beard ideas.'}
                 </p>
                 <Link
                   href="/detector"
@@ -165,23 +172,23 @@ export function ResultsDossier() {
               >
                 <dl className="space-y-2.5 text-[14px]">
                   {[
-                    ['01', 'Face height vs. cheekbone width', 'From landmarks #10, #152, #234, #454'],
-                    ['02', 'Forehead vs. jaw width', 'Normalized relative to cheek width'],
-                    ['03', 'Approximate jaw angle', 'Bilateral gonial estimate'],
-                    ['04', 'Upper, middle & lower thirds', 'Vertical facial balance percentages'],
+                    ['01', 'Face height vs. cheekbone width', 'Upper forehead #10 (not hairline) → chin #152 ÷ fixed cheek span #234–#454'],
+                    ['02', 'Forehead vs. jaw width', 'Fixed forehead span #54–#284 and jaw contour #172–#397 relative to cheek #234–#454'],
+                    ['03', 'Lower-face contour angle', 'Cheek → jaw contour corner → chin tip (not a gonial angle)'],
+                    ['04', 'Upper, middle & lower thirds', 'Vertical balance from landmark #10 (below scalp hairline), not hairline-to-chin'],
                     ['05', 'Matched hair, eyewear & grooming', 'Personalized to your proportions'],
                   ].map(([num, label, state]) => (
                     <div
                       key={num}
-                      className="rounded-xl bg-[#FAF9F6] px-4 py-3 flex flex-wrap items-baseline justify-between gap-2"
+                      className="rounded-xl bg-[var(--background)] px-4 py-3 flex flex-wrap items-baseline justify-between gap-2"
                     >
-                      <dt className="flex items-baseline gap-3 text-[#242522]">
-                        <span className="text-[12px] font-semibold text-[#7A6142] tabular-nums">
+                      <dt className="flex items-baseline gap-3 text-[var(--text)]">
+                        <span className="text-[12px] font-semibold text-[var(--accent-deep)] tabular-nums">
                           {num}
                         </span>
                         <span className="font-medium">{label}</span>
                       </dt>
-                      <dd className="text-[#6C6D67] text-[12.5px]">{state}</dd>
+                      <dd className="text-[var(--text-muted)] text-[12.5px]">{state}</dd>
                     </div>
                   ))}
                 </dl>
@@ -206,9 +213,9 @@ export function ResultsDossier() {
                   onModeChange={setOverlayMode}
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12.5px] text-[#6C6D67]">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[12.5px] text-[var(--text-muted)]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-[#7A6142]" />
+                    <Lock className="w-3.5 h-3.5 text-[var(--accent-deep)]" />
                     Analyzed privately in your browser
                   </span>
                 </div>
@@ -224,16 +231,16 @@ export function ResultsDossier() {
 
               {/* Right Level-1 primary shape card + quick picks + Level-3 disclosures */}
               <div className="lg:col-span-7 space-y-6">
-                <div className="rounded-[28px] p-8 sm:p-10 bg-[#242522] text-[#FAF9F6] space-y-5">
+                <div className="rounded-[28px] p-8 sm:p-10 bg-[var(--text)] text-[var(--background)] space-y-5">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-2">
-                      <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-[#B99A72]">
+                      <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">
                         Estimated Face Shape
                       </p>
-                      <h2 className="font-serif text-[clamp(2.5rem,4vw,3.5rem)] leading-none text-[#FAF9F6]">
+                      <h2 className="font-serif text-[clamp(2.5rem,4vw,3.5rem)] leading-none text-[var(--background)]">
                         {primaryProfile.name}
                         {secondaryProfile && (
-                          <span className="block italic text-[#E4CFAF] font-normal text-[24px] mt-2">
+                          <span className="block italic text-[var(--accent)] font-normal text-[24px] mt-2">
                             with subtle {secondaryProfile.name.toLowerCase()} traits
                           </span>
                         )}
@@ -241,42 +248,42 @@ export function ResultsDossier() {
                     </div>
 
                     <div className="text-left sm:text-right shrink-0">
-                      <p className="text-[11px] uppercase tracking-[0.14em] text-[#FAF9F6]/60">
-                        Photo match
+                      <p className="text-[11px] uppercase tracking-[0.14em] text-[var(--background)]/60">
+                        Shape-call confidence
                       </p>
-                      <p className="font-serif text-[26px] leading-none text-[#B99A72] capitalize mt-1">
+                      <p className="font-serif text-[26px] leading-none text-[var(--accent)] capitalize mt-1">
                         {analysis.confidenceLevel}
                       </p>
                     </div>
                   </div>
 
-                  <p className="text-[15.5px] leading-[1.7] text-[#FAF9F6]/86">
+                  <p className="text-[15.5px] leading-[1.7] text-[var(--background)]/86">
                     {analysis.summary}
                   </p>
 
-                  <p className="text-[12.5px] text-[#FAF9F6]/64">
-                    Estimated from a 2D photo for styling guidance — not a scientific probability or attractiveness rating.
+                  <p className="text-[12.5px] text-[var(--background)]/64">
+                    Based on a 2D photo. Shape scores show relative geometric compatibility with each prototype — not probabilities or an attractiveness rating.
                   </p>
 
                   {(analysis.warnings.length > 0 ||
                     (analysis.reliability?.unreliableMeasurements.length ?? 0) > 0) && (
-                    <div className="rounded-xl bg-[#B99A72]/15 p-4 space-y-2.5 text-[13px] text-[#F3E6D3]">
+                    <div className="rounded-xl bg-[var(--accent)]/15 p-4 space-y-2.5 text-[13px] text-[var(--accent)]">
                       {analysis.warnings.map((warning) => (
                         <p key={warning} className="flex items-start gap-2">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#E4CFAF]" />
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent)]" />
                           <span>{warning}</span>
                         </p>
                       ))}
                       {analysis.reliability &&
                         analysis.reliability.unreliableMeasurements.length > 0 && (
-                          <div className="pt-1 border-t border-[#FAF9F6]/12 space-y-1">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E4CFAF]">
+                          <div className="pt-1 border-t border-[var(--background)]/12 space-y-1">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
                               Measurements with lower reliability
                             </p>
-                            <ul className="space-y-1 text-[12.5px] text-[#F3E6D3]/90">
+                            <ul className="space-y-1 text-[12.5px] text-[var(--accent)]/90">
                               {analysis.reliability.unreliableMeasurements.map((item) => (
                                 <li key={item.id}>
-                                  <span className="font-semibold text-[#FAF9F6]">{item.label}:</span>{' '}
+                                  <span className="font-semibold text-[var(--background)]">{item.label}:</span>{' '}
                                   {item.reason}
                                 </li>
                               ))}
@@ -297,14 +304,14 @@ export function ResultsDossier() {
                     </Link>
                     <Link
                       href={`/guides?shape=${primaryProfile.id}`}
-                      className="px-5 py-3 rounded-full bg-[#FAF9F6]/10 text-[#FAF9F6] hover:bg-[#FAF9F6]/18 text-[13.5px] font-medium transition-colors whitespace-nowrap"
+                      className="px-5 py-3 rounded-full bg-[var(--background)]/10 text-[var(--background)] hover:bg-[var(--background)]/18 text-[13.5px] font-medium transition-colors whitespace-nowrap"
                     >
                       Read {primaryProfile.name} guide
                     </Link>
                     {secondaryProfile && (
                       <Link
                         href={`/guides?shape=${secondaryProfile.id}`}
-                        className="px-5 py-3 rounded-full bg-[#FAF9F6]/10 text-[#FAF9F6] hover:bg-[#FAF9F6]/18 text-[13.5px] font-medium transition-colors whitespace-nowrap"
+                        className="px-5 py-3 rounded-full bg-[var(--background)]/10 text-[var(--background)] hover:bg-[var(--background)]/18 text-[13.5px] font-medium transition-colors whitespace-nowrap"
                       >
                         Compare {secondaryProfile.name}
                       </Link>
@@ -317,43 +324,43 @@ export function ResultsDossier() {
                   {topHair && (
                     <a
                       href="#rec-hair-heading"
-                      className="rounded-2xl border border-[#E5DFD5] bg-white p-4 space-y-1 hover:border-[#B99A72] transition-colors"
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-1 hover:border-[var(--accent)] transition-colors"
                     >
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                         Top Hairstyle
                       </p>
-                      <p className="font-serif text-[20px] leading-snug text-[#242522]">
+                      <p className="font-serif text-[20px] leading-snug text-[var(--text)]">
                         {topHair.item.name}
                       </p>
-                      <p className="text-[12px] text-[#6C6D67]">See haircuts below ↓</p>
+                      <p className="text-[12px] text-[var(--text-muted)]">See haircuts below ↓</p>
                     </a>
                   )}
                   {topFrame && (
                     <a
                       href="#rec-eyewear-heading"
-                      className="rounded-2xl border border-[#E5DFD5] bg-white p-4 space-y-1 hover:border-[#B99A72] transition-colors"
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-1 hover:border-[var(--accent)] transition-colors"
                     >
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                         Top Glasses
                       </p>
-                      <p className="font-serif text-[20px] leading-snug text-[#242522]">
+                      <p className="font-serif text-[20px] leading-snug text-[var(--text)]">
                         {topFrame.item.name}
                       </p>
-                      <p className="text-[12px] text-[#6C6D67]">See frames below ↓</p>
+                      <p className="text-[12px] text-[var(--text-muted)]">See frames below ↓</p>
                     </a>
                   )}
                   {topBeard && (
                     <a
                       href="#rec-beard-heading"
-                      className="rounded-2xl border border-[#E5DFD5] bg-white p-4 space-y-1 hover:border-[#B99A72] transition-colors"
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-1 hover:border-[var(--accent)] transition-colors"
                     >
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                         Top Grooming
                       </p>
-                      <p className="font-serif text-[20px] leading-snug text-[#242522]">
+                      <p className="font-serif text-[20px] leading-snug text-[var(--text)]">
                         {topBeard.item.name}
                       </p>
-                      <p className="text-[12px] text-[#6C6D67]">See trims below ↓</p>
+                      <p className="text-[12px] text-[var(--text-muted)]">See trims below ↓</p>
                     </a>
                   )}
                 </div>
@@ -373,7 +380,7 @@ export function ResultsDossier() {
                     <div className="space-y-6">
                       {/* Normalized width bars from ACTUAL detected coordinates */}
                       <div className="space-y-3">
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#7A6142]">
+                        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
                           Width comparison (relative to your cheekbones)
                         </p>
                         {[
@@ -402,14 +409,14 @@ export function ResultsDossier() {
                             key={row.label}
                             className="grid grid-cols-[108px_1fr_82px] sm:grid-cols-[132px_1fr_98px] items-center gap-2.5 sm:gap-3 text-[12.5px] sm:text-[13px]"
                           >
-                            <span className="font-medium text-[#242522]">{row.label}</span>
-                            <div className="h-[6px] rounded-full bg-[#E6E0D6] overflow-hidden">
+                            <span className="font-medium text-[var(--text)]">{row.label}</span>
+                            <div className="h-[6px] rounded-full bg-[var(--border)] overflow-hidden">
                               <div
-                                className="h-full bg-[#B99A72] rounded-full transition-all duration-500"
+                                className="h-full bg-[var(--accent)] rounded-full transition-all duration-500"
                                 style={{ width: `${row.bar}%` }}
                               />
                             </div>
-                            <span className="text-right text-[#565752] tabular-nums">
+                            <span className="text-right text-[var(--text-secondary)] tabular-nums">
                               {row.value}
                             </span>
                           </div>
@@ -499,11 +506,11 @@ export function ResultsDossier() {
                             items: [
                               {
                                 label: 'Jaw-to-cheekbone ratio',
-                                value: `${m.jawToCheekboneRatio}× · ${m.jawAngleDeg}° est.`,
+                                value: `${m.jawToCheekboneRatio}×${m.lowerFaceContourAngleDeg === null ? ' · contour angle n/a' : ` · ${m.lowerFaceContourAngleDeg}° contour`}`,
                                 detail: jwNote,
                                 caution:
                                   unreliableById.get('jaw_width') ??
-                                  unreliableById.get('jaw_angle') ??
+                                  unreliableById.get('lower_face_contour_angle') ??
                                   unreliableById.get('cheekbone_width'),
                               },
                               {
@@ -546,7 +553,7 @@ export function ResultsDossier() {
                           <div className="space-y-5">
                             {groups.map((group) => (
                               <div key={group.title} className="space-y-2.5">
-                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#7A6142]">
+                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
                                   {group.title}
                                 </p>
                                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
@@ -555,23 +562,23 @@ export function ResultsDossier() {
                                       key={item.label}
                                       className={`rounded-xl p-4 space-y-1.5 ${
                                         item.caution
-                                          ? 'bg-[#FAF9F6] border border-[#B99A72]/55'
-                                          : 'bg-[#FAF9F6]'
+                                          ? 'bg-[var(--background)] border border-[var(--accent)]/55'
+                                          : 'bg-[var(--background)]'
                                       }`}
                                     >
                                       <div className="flex items-baseline justify-between gap-2">
-                                        <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#7A6142]">
+                                        <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-deep)]">
                                           {item.label}
                                         </dt>
-                                        <dd className="font-serif text-[20px] leading-none text-[#242522] tabular-nums shrink-0">
+                                        <dd className="font-serif text-[20px] leading-none text-[var(--text)] tabular-nums shrink-0">
                                           {item.value}
                                         </dd>
                                       </div>
-                                      <p className="text-[12.5px] leading-relaxed text-[#565752]">
+                                      <p className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
                                         {item.detail}
                                       </p>
                                       {item.caution && (
-                                        <p className="text-[11.5px] font-medium text-[#7A6142] flex items-start gap-1.5 pt-0.5">
+                                        <p className="text-[11.5px] font-medium text-[var(--accent-deep)] flex items-start gap-1.5 pt-0.5">
                                           <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
                                           <span>Lower reliability: {item.caution}</span>
                                         </p>
@@ -585,8 +592,8 @@ export function ResultsDossier() {
                         );
                       })()}
 
-                      <p className="text-[12px] leading-relaxed text-[#6C6D67]">
-                        All values are estimated 2D proportions calculated from MediaPipe landmark coordinates in a single photo — camera lens perspective, head angle, and landmark #10 sitting below the scalp hairline differ from physical tape measurements.
+                      <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
+                        All values are estimated 2D proportions calculated from MediaPipe landmark coordinates in a single photo — camera lens perspective, head angle, and landmark #10 sitting below the scalp hairline differ from physical tape measurements. Width measurements use fixed landmark pairs (forehead #54–#284, cheekbones #234–#454, jaw contour #172–#397, chin base #149–#378); the lower-face contour angle is measured cheek → jaw contour corner → chin tip, not a clinical gonial angle. Forehead-to-jaw is algebraically derived from the forehead-to-cheek and jaw-to-cheek ratios, so those width traits are correlated. Measurements flagged as low-reliability are excluded from shape-fit scoring.
                       </p>
                     </div>
                   </Disclosure>
@@ -595,20 +602,20 @@ export function ResultsDossier() {
                     id="shape-match-breakdown"
                     title={`Why your face reads as ${primaryProfile.name} & all 6 shape scores`}
                     subtitle="See the exact reasoning and how close the other five shapes are"
-                    meta={`Fit index ${analysis.confidenceScore}/100`}
+                    meta={`Confidence index ${analysis.confidenceScore}/100`}
                     variant="subtle"
                     className="rounded-2xl overflow-hidden"
                   >
                     <div className="space-y-6">
                       <div className="space-y-2.5">
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#7A6142]">
+                        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
                           Key reasons
                         </p>
-                        <ul className="space-y-2 text-[14px] leading-relaxed text-[#242522]">
+                        <ul className="space-y-2 text-[14px] leading-relaxed text-[var(--text)]">
                           {analysis.classificationReasons.map((reason) => (
                             <li key={reason} className="flex items-start gap-3">
                               <span
-                                className="w-1.5 h-1.5 rounded-full bg-[#B99A72] mt-2 shrink-0"
+                                className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-2 shrink-0"
                                 aria-hidden="true"
                               />
                               <span>{reason}</span>
@@ -619,11 +626,11 @@ export function ResultsDossier() {
 
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#7A6142]">
-                            Similarity across all 6 face shapes
+                          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
+                            Relative compatibility across all 6 shapes
                           </p>
-                          <span className="text-[12px] text-[#6C6D67]">
-                            Closer prototype match → higher
+                          <span className="text-[12px] text-[var(--text-muted)]">
+                            Not probabilities · does not sum to 100
                           </span>
                         </div>
                         {analysis.shapeScores.map((entry, idx) => {
@@ -635,30 +642,33 @@ export function ResultsDossier() {
                             >
                               <Link
                                 href={`/guides?shape=${entry.shapeId}`}
-                                className={`hover:text-[#7A6142] transition-colors ${
-                                  idx === 0 ? 'font-semibold text-[#242522]' : 'text-[#565752]'
+                                className={`hover:text-[var(--accent-deep)] transition-colors ${
+                                  idx === 0 ? 'font-semibold text-[var(--text)]' : 'text-[var(--text-secondary)]'
                                 }`}
                               >
                                 {shape.name}
                               </Link>
-                              <div className="h-[6px] rounded-full bg-[#E6E0D6] overflow-hidden">
+                              <div className="h-[6px] rounded-full bg-[var(--border)] overflow-hidden">
                                 <div
                                   className={`h-full rounded-full ${
                                     idx === 0
-                                      ? 'bg-[#242522]'
+                                      ? 'bg-[var(--text)]'
                                       : idx === 1
-                                        ? 'bg-[#B99A72]'
-                                        : 'bg-[#CFC8BC]'
+                                        ? 'bg-[var(--accent)]'
+                                        : 'bg-[var(--border)]'
                                   }`}
                                   style={{ width: `${entry.score}%` }}
                                 />
                               </div>
-                              <span className="text-right tabular-nums text-[12.5px] text-[#565752]">
+                              <span className="text-right tabular-nums text-[12.5px] text-[var(--text-secondary)]">
                                 {entry.score}
                               </span>
                             </div>
                           );
                         })}
+                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
+                          Each bar is a 0–100 affinity score measuring how closely your reliable landmark ratios match that shape prototype. The confidence index combines leading compatibility, separation from the runner-up, reliable measurement coverage, and photo quality; its level and number always share the same band.
+                        </p>
                       </div>
                     </div>
                   </Disclosure>
@@ -670,41 +680,54 @@ export function ResultsDossier() {
                     variant="light"
                     className="rounded-2xl overflow-hidden"
                   >
-                    <div className="space-y-5 text-[13.5px] text-[#565752]">
+                    <div className="space-y-5 text-[13.5px] text-[var(--text-secondary)]">
                       <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[12.5px]">
-                        <div className="rounded-xl bg-[#F3F0EA] p-3">
-                          <dt className="text-[#6C6D67]">Resolution</dt>
-                          <dd className="font-medium text-[#242522] tabular-nums mt-0.5">
+                        <div className="rounded-xl bg-[var(--surface)] p-3">
+                          <dt className="text-[var(--text-muted)]">Resolution</dt>
+                          <dd className="font-medium text-[var(--text)] tabular-nums mt-0.5">
                             {uploadedPhoto.width} × {uploadedPhoto.height}
                           </dd>
                         </div>
-                        <div className="rounded-xl bg-[#F3F0EA] p-3">
-                          <dt className="text-[#6C6D67]">Head angle</dt>
-                          <dd className="font-medium text-[#242522] capitalize mt-0.5">
+                        <div className="rounded-xl bg-[var(--surface)] p-3">
+                          <dt className="text-[var(--text-muted)]">Head angle</dt>
+                          <dd className="font-medium text-[var(--text)] capitalize mt-0.5">
                             {analysis.pose.status.replace('_', ' ')} ({analysis.pose.rollDeg}°)
                           </dd>
                         </div>
-                        <div className="rounded-xl bg-[#F3F0EA] p-3">
-                          <dt className="text-[#6C6D67]">Lighting</dt>
-                          <dd className="font-medium text-[#242522] capitalize mt-0.5">
-                            {analysis.lighting.status} (luma {analysis.lighting.meanLuma})
+                        <div className="rounded-xl bg-[var(--surface)] p-3">
+                          <dt className="text-[var(--text-muted)]">Lighting</dt>
+                          <dd className="font-medium text-[var(--text)] capitalize mt-0.5">
+                            {analysis.lighting.status === 'unavailable'
+                              ? 'Unavailable'
+                              : `${analysis.lighting.status} (luma ${analysis.lighting.meanLuma})`}
                           </dd>
                         </div>
-                        <div className="rounded-xl bg-[#F3F0EA] p-3">
-                          <dt className="text-[#6C6D67]">Sharpness</dt>
-                          <dd className="font-medium text-[#242522] capitalize mt-0.5">
-                            {analysis.sharpness?.status ?? 'Checked'}
+                        <div className="rounded-xl bg-[var(--surface)] p-3">
+                          <dt className="text-[var(--text-muted)]">Sharpness</dt>
+                          <dd className="font-medium text-[var(--text)] capitalize mt-0.5">
+                            {analysis.sharpness?.status ?? 'unavailable'}
                           </dd>
                         </div>
                       </dl>
 
-                      <p className="text-[12.5px] text-[#6C6D67] tabular-nums">
-                        {analysis.measurements.landmarksCount} facial landmarks · {analysis.delegate} runtime · Held temporarily in browser memory only
+                      <p className="text-[12.5px] text-[var(--text-muted)] tabular-nums">
+                        {analysis.measurements.landmarksCount} facial landmarks · Face span{' '}
+                        {Math.round(analysis.faceBox.width)} × {Math.round(analysis.faceBox.height)} px
+                        {(() => {
+                          const r = analysis.faceResolution;
+                          const isDownscaled =
+                            r.inferenceWidth < r.originalImageWidth ||
+                            r.inferenceHeight < r.originalImageHeight;
+                          return isDownscaled
+                            ? ` (effective ${Math.round(r.effectiveFaceBox.width)} × ${Math.round(r.effectiveFaceBox.height)} px at ${r.inferenceWidth} × ${r.inferenceHeight} analysis size)`
+                            : '';
+                        })()}{' '}
+                        · {analysis.delegate} runtime · Held temporarily in browser memory only
                       </p>
 
                       <div className="space-y-2">
-                        <p className="font-semibold text-[#242522] flex items-center gap-2">
-                          <Info className="w-4 h-4 text-[#7A6142]" />
+                        <p className="font-semibold text-[var(--text)] flex items-center gap-2">
+                          <Info className="w-4 h-4 text-[var(--accent-deep)]" />
                           Limitations &amp; geometric assumptions
                         </p>
                         <ul className="space-y-1.5 text-[13px] leading-relaxed">
@@ -714,9 +737,9 @@ export function ResultsDossier() {
                         </ul>
                       </div>
 
-                      <div className="rounded-xl bg-[#F3F0EA] p-4 text-[12.5px] leading-relaxed">
-                        <strong className="text-[#242522]">How scoring works: </strong>
-                        Recommendations are computed deterministically inside your browser using your normalized MediaPipe measurements, six-shape affinity vector, and selected preferences. No photographs are sent externally, and rule-based match scores (20–98) are styling guides rather than validated scientific probabilities.
+                      <div className="rounded-xl bg-[var(--surface)] p-4 text-[12.5px] leading-relaxed">
+                        <strong className="text-[var(--text)]">How scoring works: </strong>
+                        Recommendations are computed deterministically inside your browser using your normalized MediaPipe measurements, relative six-shape compatibility scores, and selected preferences. No photographs are sent externally. Shape affinity scores express geometric similarity to prototypes (not probabilities and not summing to 100), and rule-based styling match scores (20–98) are editorial guides rather than validated scientific accuracy.
                       </div>
                     </div>
                   </Disclosure>
@@ -731,14 +754,14 @@ export function ResultsDossier() {
               <div className="space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="space-y-2">
-                    <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[#7A6142]">
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
                       Tailored For {primaryProfile.name}
                     </p>
-                    <h2 className="font-serif text-[clamp(2rem,3.6vw,3rem)] leading-[1.06] text-[#242522]">
+                    <h2 className="font-serif text-[clamp(2rem,3.6vw,3rem)] leading-[1.06] text-[var(--text)]">
                       Your styling recommendations.
                     </h2>
                   </div>
-                  <p className="text-[14px] text-[#565752] max-w-md leading-relaxed">
+                  <p className="text-[14px] text-[var(--text-secondary)] max-w-md leading-relaxed">
                     {stylingPlan.confidenceNote}
                   </p>
                 </div>
@@ -748,7 +771,7 @@ export function ResultsDossier() {
                   {stylingPlan.traitFlags.map((flag) => (
                     <span
                       key={flag}
-                      className="px-3 py-1 rounded-full bg-[#F3F0EA] text-[12px] font-medium text-[#242522]"
+                      className="px-3 py-1 rounded-full bg-[var(--surface)] text-[12px] font-medium text-[var(--text)]"
                     >
                       {flag}
                     </span>
@@ -782,19 +805,19 @@ export function ResultsDossier() {
               <section className="space-y-6" aria-labelledby="rec-hair-heading">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="space-y-1.5">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
                       01 · Hairstyles
                     </p>
                     <h3
                       id="rec-hair-heading"
-                      className="font-serif text-[clamp(1.75rem,3vw,2.35rem)] leading-tight text-[#242522]"
+                      className="font-serif text-[clamp(1.75rem,3vw,2.35rem)] leading-tight text-[var(--text)]"
                     >
                       Top cuts by length
                     </h3>
                   </div>
                   <Link
                     href={`/hairstyles?shape=${primaryProfile.id}`}
-                    className="group inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#242522] hover:text-[#7A6142] whitespace-nowrap"
+                    className="group inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
                   >
                     Browse all 8 cuts
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -812,15 +835,15 @@ export function ResultsDossier() {
                         key={style.id}
                         className={`group rounded-[24px] p-5 flex flex-col justify-between gap-4 transition-all ${
                           preferred
-                            ? 'bg-[#242522] text-[#FAF9F6] shadow-[0_18px_40px_-24px_rgba(36,37,34,0.4)]'
-                            : 'bg-[#F3F0EA] text-[#242522] hover:bg-[#EAE5DC]'
+                            ? 'bg-[var(--text)] text-[var(--background)] shadow-[0_18px_40px_-24px_rgba(36,37,34,0.4)]'
+                            : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
                         }`}
                       >
                         <div className="space-y-4">
                           <button
                             type="button"
                             onClick={() => setSelectedRec(entry)}
-                            className="block w-full text-left cursor-pointer rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B99A72]"
+                            className="block w-full text-left cursor-pointer rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                             aria-label={`Open details for ${style.name}`}
                           >
                             <HairstyleSilhouetteVisual styleId={style.id} compact active={preferred} />
@@ -830,7 +853,7 @@ export function ResultsDossier() {
                             <div className="flex items-center justify-between gap-2">
                               <span
                                 className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
-                                  preferred ? 'text-[#B99A72]' : 'text-[#7A6142]'
+                                  preferred ? 'text-[var(--accent)]' : 'text-[var(--accent-deep)]'
                                 }`}
                               >
                                 Best {style.length}
@@ -838,8 +861,8 @@ export function ResultsDossier() {
                               <span
                                 className={`px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums ${
                                   preferred
-                                    ? 'bg-[#FAF9F6]/12 text-[#E4CFAF]'
-                                    : 'bg-[#242522] text-[#E4CFAF]'
+                                    ? 'bg-[var(--background)]/12 text-[var(--accent)]'
+                                    : 'bg-[var(--text)] text-[var(--accent)]'
                                 }`}
                               >
                                 Match {entry.compatibilityScore}
@@ -850,7 +873,7 @@ export function ResultsDossier() {
                             </h4>
                             <p
                               className={`text-[13.5px] leading-relaxed ${
-                                preferred ? 'text-[#FAF9F6]/78' : 'text-[#565752]'
+                                preferred ? 'text-[var(--background)]/78' : 'text-[var(--text-secondary)]'
                               }`}
                             >
                               {entry.whyItSuits}
@@ -864,8 +887,8 @@ export function ResultsDossier() {
                             onClick={() => setSelectedRec(entry)}
                             className={`inline-flex items-center gap-1 text-[12.5px] font-medium cursor-pointer ${
                               preferred
-                                ? 'text-[#E4CFAF] hover:text-[#FAF9F6]'
-                                : 'text-[#7A6142] hover:text-[#242522]'
+                                ? 'text-[var(--accent)] hover:text-[var(--background)]'
+                                : 'text-[var(--accent-deep)] hover:text-[var(--text)]'
                             }`}
                           >
                             Why it works
@@ -875,8 +898,8 @@ export function ResultsDossier() {
                             href={`/try-on?category=hairstyle&style=${style.id}`}
                             className={`inline-flex items-center gap-1 text-[12.5px] font-semibold whitespace-nowrap ${
                               preferred
-                                ? 'text-[#FAF9F6] hover:text-[#E4CFAF]'
-                                : 'text-[#242522] hover:text-[#7A6142]'
+                                ? 'text-[var(--background)] hover:text-[var(--accent)]'
+                                : 'text-[var(--text)] hover:text-[var(--accent-deep)]'
                             }`}
                           >
                             <Sparkles className="w-3 h-3" />
@@ -902,11 +925,11 @@ export function ResultsDossier() {
                         ['Volume', stylingPlan.hairstyleStrategy.volume],
                         ['Silhouette', stylingPlan.hairstyleStrategy.silhouette],
                       ].map(([label, text]) => (
-                        <div key={label} className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                        <div key={label} className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                             {label}
                           </p>
-                          <p className="text-[#242522] leading-relaxed">{text}</p>
+                          <p className="text-[var(--text)] leading-relaxed">{text}</p>
                         </div>
                       ))}
                     </div>
@@ -925,17 +948,17 @@ export function ResultsDossier() {
                             key={entry.item.id}
                             type="button"
                             onClick={() => setSelectedRec(entry)}
-                            className="text-left rounded-xl bg-[#F3F0EA] hover:bg-[#EAE5DC] p-4 transition-colors cursor-pointer space-y-1"
+                            className="text-left rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-strong)] p-4 transition-colors cursor-pointer space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-serif text-[19px] text-[#242522]">
+                              <span className="font-serif text-[19px] text-[var(--text)]">
                                 {entry.item.name}
                               </span>
-                              <span className="text-[11.5px] font-medium text-[#7A6142] tabular-nums">
+                              <span className="text-[11.5px] font-medium text-[var(--accent-deep)] tabular-nums">
                                 Match {entry.compatibilityScore}
                               </span>
                             </div>
-                            <p className="text-[12.5px] text-[#565752] leading-relaxed">
+                            <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
                               {entry.potentialDisadvantages[0]}
                             </p>
                           </button>
@@ -950,19 +973,19 @@ export function ResultsDossier() {
               <section className="space-y-6" aria-labelledby="rec-eyewear-heading">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="space-y-1.5">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
                       02 · Glasses
                     </p>
                     <h3
                       id="rec-eyewear-heading"
-                      className="font-serif text-[clamp(1.75rem,3vw,2.35rem)] leading-tight text-[#242522]"
+                      className="font-serif text-[clamp(1.75rem,3vw,2.35rem)] leading-tight text-[var(--text)]"
                     >
                       Recommended frame shapes
                     </h3>
                   </div>
                   <Link
                     href={`/glasses?shape=${primaryProfile.id}&tab=eyewear`}
-                    className="group inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#242522] hover:text-[#7A6142] whitespace-nowrap"
+                    className="group inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
                   >
                     Compare all 6 frames
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -974,43 +997,43 @@ export function ResultsDossier() {
                     <article
                       key={entry.item.id}
                       onClick={() => setSelectedRec(entry)}
-                      className="group rounded-[24px] bg-[#F3F0EA] hover:bg-[#EAE5DC] p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors"
+                      className="group rounded-[24px] bg-[var(--surface)] hover:bg-[var(--surface-strong)] p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors"
                     >
                       <div className="space-y-4">
-                        <div className="rounded-2xl bg-[#FAF9F6] py-6 px-4 flex items-center justify-center">
+                        <div className="rounded-2xl bg-[var(--background)] py-6 px-4 flex items-center justify-center">
                           <FrameSilhouette
                             shape={entry.item.shape}
-                            color="#242522"
+                            color="var(--text)"
                             className="w-full max-w-[160px] h-12"
                           />
                         </div>
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                               {entry.matchTier}
                             </span>
-                            <span className="px-2.5 py-0.5 rounded-full bg-[#242522] text-[#E4CFAF] text-[11.5px] font-semibold tabular-nums">
+                            <span className="px-2.5 py-0.5 rounded-full bg-[var(--text)] text-[var(--accent)] text-[11.5px] font-semibold tabular-nums">
                               Match {entry.compatibilityScore}
                             </span>
                           </div>
-                          <h4 className="font-serif text-[23px] leading-snug text-[#242522]">
+                          <h4 className="font-serif text-[23px] leading-snug text-[var(--text)]">
                             {entry.item.name}
                           </h4>
-                          <p className="text-[13.5px] text-[#565752] leading-relaxed">
+                          <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
                             {entry.whyItSuits}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <p className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#7A6142] group-hover:text-[#242522]">
+                        <p className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent-deep)] group-hover:text-[var(--text)]">
                           Frame details
                           <ChevronRight className="w-3.5 h-3.5" />
                         </p>
                         <Link
                           href={`/try-on?category=eyewear&style=${entry.item.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#242522] hover:text-[#7A6142] whitespace-nowrap"
+                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
                         >
                           <Sparkles className="w-3 h-3" />
                           Try on
@@ -1033,11 +1056,11 @@ export function ResultsDossier() {
                         ['Width Balance', stylingPlan.eyewearStrategy.widthBalance],
                         ['Bridge Fit', stylingPlan.eyewearStrategy.bridgeGuidance],
                       ].map(([label, text]) => (
-                        <div key={label} className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                        <div key={label} className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                             {label}
                           </p>
-                          <p className="text-[#242522] leading-relaxed">{text}</p>
+                          <p className="text-[var(--text)] leading-relaxed">{text}</p>
                         </div>
                       ))}
                     </div>
@@ -1056,17 +1079,17 @@ export function ResultsDossier() {
                             key={entry.item.id}
                             type="button"
                             onClick={() => setSelectedRec(entry)}
-                            className="text-left rounded-xl bg-[#F3F0EA] hover:bg-[#EAE5DC] p-4 transition-colors cursor-pointer space-y-1"
+                            className="text-left rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-strong)] p-4 transition-colors cursor-pointer space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-serif text-[19px] text-[#242522]">
+                              <span className="font-serif text-[19px] text-[var(--text)]">
                                 {entry.item.name}
                               </span>
-                              <span className="text-[11.5px] font-medium text-[#7A6142] tabular-nums">
+                              <span className="text-[11.5px] font-medium text-[var(--accent-deep)] tabular-nums">
                                 Match {entry.compatibilityScore}
                               </span>
                             </div>
-                            <p className="text-[12.5px] text-[#565752] leading-relaxed">
+                            <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
                               {entry.potentialDisadvantages[0]}
                             </p>
                           </button>
@@ -1081,19 +1104,19 @@ export function ResultsDossier() {
               <section className="space-y-6" aria-labelledby="rec-beard-heading">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="space-y-1.5">
-                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[#7A6142]">
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
                       03 · Beard &amp; Grooming
                     </p>
                     <h3
                       id="rec-beard-heading"
-                      className="font-serif text-[clamp(1.75rem,3vw,2.35rem)] leading-tight text-[#242522]"
+                      className="font-serif text-[clamp(1.75rem,3vw,2.35rem)] leading-tight text-[var(--text)]"
                     >
                       Recommended beard &amp; trim styles
                     </h3>
                   </div>
                   <Link
                     href={`/glasses?shape=${primaryProfile.id}&tab=beards`}
-                    className="group inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#242522] hover:text-[#7A6142] whitespace-nowrap"
+                    className="group inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
                   >
                     Open grooming guide
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -1101,8 +1124,8 @@ export function ResultsDossier() {
                 </div>
 
                 {stylingPlan.beardStrategy.cleanShavenNote && (
-                  <div className="rounded-2xl bg-[#242522] text-[#FAF9F6] p-5 text-[13.5px] leading-relaxed">
-                    <span className="font-semibold text-[#E4CFAF]">Clean-shaven preference: </span>
+                  <div className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-5 text-[13.5px] leading-relaxed">
+                    <span className="font-semibold text-[var(--accent)]">Clean-shaven preference: </span>
                     {stylingPlan.beardStrategy.cleanShavenNote}
                   </div>
                 )}
@@ -1112,39 +1135,39 @@ export function ResultsDossier() {
                     <article
                       key={entry.item.id}
                       onClick={() => setSelectedRec(entry)}
-                      className="group rounded-[24px] bg-[#F3F0EA] hover:bg-[#EAE5DC] p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors"
+                      className="group rounded-[24px] bg-[var(--surface)] hover:bg-[var(--surface-strong)] p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors"
                     >
                       <div className="space-y-4">
                         <div className="flex items-center justify-between gap-3">
                           <BeardMiniVisual beardId={entry.item.id} />
                           <div className="text-right space-y-1">
-                            <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                            <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                               {entry.matchTier}
                             </span>
-                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#242522] text-[#E4CFAF] text-[11.5px] font-semibold tabular-nums">
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[var(--text)] text-[var(--accent)] text-[11.5px] font-semibold tabular-nums">
                               Match {entry.compatibilityScore}
                             </span>
                           </div>
                         </div>
                         <div className="space-y-1.5">
-                          <h4 className="font-serif text-[23px] leading-snug text-[#242522]">
+                          <h4 className="font-serif text-[23px] leading-snug text-[var(--text)]">
                             {entry.item.name}
                           </h4>
-                          <p className="text-[13.5px] text-[#565752] leading-relaxed">
+                          <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
                             {entry.whyItSuits}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <p className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#7A6142] group-hover:text-[#242522]">
+                        <p className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent-deep)] group-hover:text-[var(--text)]">
                           Trim details
                           <ChevronRight className="w-3.5 h-3.5" />
                         </p>
                         <Link
                           href={`/try-on?category=beard&style=${entry.item.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#242522] hover:text-[#7A6142] whitespace-nowrap"
+                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
                         >
                           <Sparkles className="w-3 h-3" />
                           Try on
@@ -1167,11 +1190,11 @@ export function ResultsDossier() {
                         ['Jawline Shaping', stylingPlan.beardStrategy.jawlineEnhancement],
                         ['Chin & Cheek Coverage', stylingPlan.beardStrategy.chinAndCheekCoverage],
                       ].map(([label, text]) => (
-                        <div key={label} className="rounded-xl bg-[#F3F0EA] p-4 space-y-1">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A6142]">
+                        <div key={label} className="rounded-xl bg-[var(--surface)] p-4 space-y-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                             {label}
                           </p>
-                          <p className="text-[#242522] leading-relaxed">{text}</p>
+                          <p className="text-[var(--text)] leading-relaxed">{text}</p>
                         </div>
                       ))}
                     </div>
@@ -1190,17 +1213,17 @@ export function ResultsDossier() {
                             key={entry.item.id}
                             type="button"
                             onClick={() => setSelectedRec(entry)}
-                            className="text-left rounded-xl bg-[#F3F0EA] hover:bg-[#EAE5DC] p-4 transition-colors cursor-pointer space-y-1"
+                            className="text-left rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-strong)] p-4 transition-colors cursor-pointer space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-serif text-[19px] text-[#242522]">
+                              <span className="font-serif text-[19px] text-[var(--text)]">
                                 {entry.item.name}
                               </span>
-                              <span className="text-[11.5px] font-medium text-[#7A6142] tabular-nums">
+                              <span className="text-[11.5px] font-medium text-[var(--accent-deep)] tabular-nums">
                                 Match {entry.compatibilityScore}
                               </span>
                             </div>
-                            <p className="text-[12.5px] text-[#565752] leading-relaxed">
+                            <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
                               {entry.potentialDisadvantages[0]}
                             </p>
                           </button>
