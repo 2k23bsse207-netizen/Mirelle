@@ -4,7 +4,7 @@
  */
 
 export function ViewportBrackets({
-  color = 'rgba(185, 154, 114, 0.65)',
+  color = 'rgba(198, 167, 131, 0.65)',
   size = 16,
   className = '',
 }: {

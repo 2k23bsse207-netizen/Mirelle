@@ -26,6 +26,19 @@ export function Header() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   return (
     <header
       className={`sticky top-0 z-40 w-full backdrop-blur-md transition-[background-color,box-shadow] duration-300 ${
@@ -34,7 +47,7 @@ export function Header() {
           : 'bg-[var(--background)]/80 border-b border-[var(--border)]/60'
       }`}
     >
-      <div className="mx-auto max-w-[1280px] px-5 md:px-8 lg:px-10 h-[72px] flex items-center justify-between gap-4 lg:gap-8">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 md:px-8 lg:px-10 h-[72px] flex items-center justify-between gap-3 lg:gap-8">
         {/* M Monogram + Mirelle Wordmark */}
         <Link
           href="/"
@@ -92,12 +105,12 @@ export function Header() {
             <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
 
-          <ThemeToggle className="!h-9 !w-9" />
+          <ThemeToggle className="!h-10 !w-10" />
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] transition-colors cursor-pointer"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)] transition-colors cursor-pointer"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
           >
@@ -108,7 +121,7 @@ export function Header() {
 
       {mobileOpen && (
         <nav
-          className="md:hidden bg-[var(--background)] border-t border-[var(--border)] px-6 py-5 space-y-1.5 animate-fade-up"
+          className="md:hidden bg-[var(--background)] border-t border-[var(--border)] px-4 sm:px-6 py-5 space-y-1.5 animate-fade-up"
           aria-label="Mobile navigation"
         >
           {NAV_ITEMS.map((item) => {

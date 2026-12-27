@@ -18,13 +18,16 @@ import {
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BeforeAfterComparison } from '@/components/BeforeAfterComparison';
+import { CatalogPhoto } from '@/components/CatalogPhoto';
 import { Disclosure } from '@/components/Disclosure';
 import { FrameSilhouette } from '@/components/FaceShapeDiagram';
 import { CaliperRule, ContourProfileMark, ViewportBrackets } from '@/components/FacialGeometryArtwork';
 import { ImageValidationAlert } from '@/components/ImageValidationAlert';
 import { BeardMiniVisual, HairstyleSilhouetteVisual } from '@/components/InteractiveVisuals';
 import { SectionBackdrop } from '@/components/SectionBackdrop';
+import { StyleCategoryFilter } from '@/components/StyleCategoryFilter';
 import { usePortrait } from '@/context/PortraitContext';
+import { BEARD_MEDIA, EYEWEAR_MEDIA, HAIRSTYLE_MEDIA } from '@/data/catalogMedia';
 import { FACE_SHAPE_MAP } from '@/data/faceShapes';
 import {
   createInvalidDimensionsError,
@@ -42,21 +45,22 @@ import {
   TRYON_PRESETS_BY_CATEGORY,
   findTryOnPreset,
 } from '@/data/tryOnPresets';
-import type {
-  TryOnBeardDensityModifier,
-  TryOnCategory,
-  TryOnErrorResponse,
-  TryOnFrameFinishModifier,
-  TryOnFrameWidthModifier,
-  TryOnFramingHints,
-  TryOnFringeModifier,
-  TryOnHairTextureModifier,
-  TryOnModifiers,
-  TryOnNecklineModifier,
-  TryOnPartingModifier,
-  TryOnPreset,
-  TryOnProviderStatus,
-  TryOnSuccessResponse,
+import {
+  matchesStyleCategory,
+  type TryOnBeardDensityModifier,
+  type TryOnCategory,
+  type TryOnErrorResponse,
+  type TryOnFrameFinishModifier,
+  type TryOnFrameWidthModifier,
+  type TryOnFramingHints,
+  type TryOnFringeModifier,
+  type TryOnHairTextureModifier,
+  type TryOnModifiers,
+  type TryOnNecklineModifier,
+  type TryOnPartingModifier,
+  type TryOnPreset,
+  type TryOnProviderStatus,
+  type TryOnSuccessResponse,
 } from '@/types/styling';
 
 interface TryOnStudioProps {
@@ -187,7 +191,7 @@ export function TryOnStudio({
   initialCategory = 'hairstyle',
   initialStyleId,
 }: TryOnStudioProps) {
-  const { uploadedPhoto, setUploadedPhoto, stylingPlan } = usePortrait();
+  const { uploadedPhoto, setUploadedPhoto, stylingPlan, styleCategory, setStyleCategory } = usePortrait();
   const analysisShape = uploadedPhoto?.analysis?.primaryShape ?? null;
   const hasRealAnalysis = Boolean(analysisShape);
 
@@ -334,6 +338,7 @@ export function TryOnStudio({
     }
 
     return [...base]
+      .filter((preset) => matchesStyleCategory(preset.styleCategories, styleCategory))
       .map((preset) => ({
         preset,
         rec: scoreMap.get(preset.id) ?? null,
@@ -345,10 +350,18 @@ export function TryOnStudio({
         if (!b.rec) return -1;
         return a.rec.rank - b.rec.rank;
       });
-  }, [category, stylingPlan.hairstyles, stylingPlan.eyewear, stylingPlan.beards]);
+  }, [category, styleCategory, stylingPlan.hairstyles, stylingPlan.eyewear, stylingPlan.beards]);
 
-  const activePreset: TryOnPreset =
-    findTryOnPreset(category, selectedStyleId) ?? rankedPresets[0].preset;
+  const activePreset: TryOnPreset = useMemo(() => {
+    const inFiltered = rankedPresets.find((entry) => entry.preset.id === selectedStyleId)?.preset;
+    return inFiltered ?? rankedPresets[0]?.preset ?? findTryOnPreset(category, selectedStyleId) ?? TRYON_PRESETS_BY_CATEGORY[category][0];
+  }, [rankedPresets, selectedStyleId, category]);
+
+  useEffect(() => {
+    if (rankedPresets.length > 0 && !rankedPresets.some((entry) => entry.preset.id === selectedStyleId)) {
+      setSelectedStyleId(rankedPresets[0].preset.id);
+    }
+  }, [rankedPresets, selectedStyleId]);
 
   const activePreview =
     previews.find((p) => p.id === activePreviewId) ?? previews[0] ?? null;
@@ -587,7 +600,7 @@ export function TryOnStudio({
       {/* Top editorial band */}
       <section className="relative overflow-hidden bg-[var(--surface)]">
         <SectionBackdrop variant="banner" />
-        <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-12">
+        <div className="relative z-10 mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10 py-10 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-8 space-y-4">
               <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
@@ -610,7 +623,7 @@ export function TryOnStudio({
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-14 space-y-8">
+      <section className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10 py-10 lg:py-14 space-y-8">
         {/* Clear 5-step visual workflow strip */}
         <ol
           aria-label="Try-on steps"
@@ -633,7 +646,7 @@ export function TryOnStudio({
             >
               <span
                 className={`w-5 h-5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center shrink-0 tabular-nums ${
-                  step.done ? 'bg-[var(--text)] text-[var(--accent)]' : 'bg-[var(--surface-strong)] text-[var(--text-muted)]'
+                  step.done ? 'bg-[var(--accent)] text-[var(--cta-fg)]' : 'bg-[var(--surface-strong)] text-[var(--text-muted)]'
                 }`}
               >
                 {step.num}
@@ -647,20 +660,20 @@ export function TryOnStudio({
         {!statusLoading && providerStatus && !providerStatus.configured && (
           <div
             role="status"
-            className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--surface)] text-[var(--text)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             <div className="space-y-1">
-              <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)] flex items-center gap-1.5">
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)] flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 Live Editing Unavailable
               </p>
-              <p className="text-[13.5px] text-[var(--background)]/82 leading-relaxed">
+              <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
                 {providerStatus.reason ??
                   'No server-side image-editing credentials are active right now.'}{' '}
                 You can still browse styles and customize options, and Mirelle will never show fake previews.
               </p>
             </div>
-            <span className="text-[12px] text-[var(--accent)] whitespace-nowrap shrink-0">
+            <span className="text-[12px] font-medium text-[var(--accent-deep)] whitespace-nowrap shrink-0">
               Preview service offline
             </span>
           </div>
@@ -678,9 +691,9 @@ export function TryOnStudio({
                 afterLabel={activePreview.styleName}
               />
             ) : (
-              <div className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[var(--surface)] flex items-center justify-center shadow-[0_18px_40px_-28px_rgba(36,37,34,0.2)]">
+              <div className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[var(--surface)] flex items-center justify-center shadow-[var(--plate-shadow)]">
                 <ViewportBrackets
-                  color={uploadedPhoto ? 'rgba(250, 249, 246, 0.72)' : 'rgba(185, 154, 114, 0.55)'}
+                  color={uploadedPhoto ? 'rgba(242, 240, 236, 0.72)' : 'rgba(198, 167, 131, 0.55)'}
                   size={18}
                 />
 
@@ -692,27 +705,27 @@ export function TryOnStudio({
                       alt="Uploaded portrait ready for virtual try-on preview"
                       className="w-full h-full object-cover"
                     />
-                    <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[var(--text)]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--background)]">
+                    <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[var(--photo-scrim)] backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--photo-overlay-ink)]">
                       Original Portrait
                     </span>
                     {generating && (
-                      <div className="absolute inset-0 bg-[var(--text)]/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-4 text-[var(--background)] p-6 text-center">
-                        <Loader2 className="w-8 h-8 text-[var(--accent)] animate-spin" />
+                      <div className="absolute inset-0 bg-[var(--photo-scrim)] backdrop-blur-[2px] flex flex-col items-center justify-center gap-4 text-[var(--photo-overlay-ink)] p-6 text-center">
+                        <Loader2 className="w-8 h-8 text-[var(--photo-overlay-accent)] animate-spin" />
                         <div className="space-y-1">
                           <p className="font-serif text-[26px] leading-tight">
                             Crafting preview
                           </p>
-                          <p className="text-[13px] text-[var(--background)]/78">
+                          <p className="text-[13px] text-[var(--photo-overlay-ink)]/82">
                             Applying {activePreset.name} while preserving facial identity…
                           </p>
-                          <p className="text-[12px] text-[var(--accent)] tabular-nums pt-1">
+                          <p className="text-[12px] text-[var(--photo-overlay-accent)] tabular-nums pt-1">
                             {elapsedSec}s elapsed
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={handleCancelGeneration}
-                          className="px-4 py-2 rounded-full bg-[var(--background)]/16 hover:bg-[var(--background)]/24 text-[12.5px] font-medium text-[var(--background)] transition-colors cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-[var(--photo-overlay-ink)]/16 hover:bg-[var(--photo-overlay-ink)]/24 text-[12.5px] font-medium text-[var(--photo-overlay-ink)] transition-colors cursor-pointer"
                         >
                           Cancel request
                         </button>
@@ -836,7 +849,7 @@ export function TryOnStudio({
                     <a
                       href={activePreview.imageDataUrl}
                       download={`mirelle-tryon-${activePreview.styleId}.${downloadExt}`}
-                      className="px-4 py-1.5 rounded-full bg-[var(--text)] text-[var(--background)] hover:bg-[var(--text)] font-medium inline-flex items-center gap-1.5 transition-colors ml-auto"
+                      className="px-4 py-1.5 rounded-full bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:bg-[var(--cta-hover)] font-medium inline-flex items-center gap-1.5 transition-colors ml-auto"
                     >
                       <Download className="w-3 h-3" />
                       Download preview
@@ -936,6 +949,21 @@ export function TryOnStudio({
               </p>
             </div>
 
+            {/* Optional Men / Women / All style category filter */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <StyleCategoryFilter
+                value={styleCategory}
+                onChange={setStyleCategory}
+                showLabel
+                label="Category"
+                compact
+                ariaLabel="Filter try-on styles by Men, Women, or All"
+              />
+              <span className="text-[12px] text-[var(--text-muted)]">
+                {rankedPresets.length} {rankedPresets.length === 1 ? 'option' : 'options'} shown
+              </span>
+            </div>
+
             {/* Style selector grid */}
             <div className="space-y-3">
               <h2 className="font-serif text-[26px] leading-tight text-[var(--text)]">
@@ -947,6 +975,20 @@ export function TryOnStudio({
                     : 'grooming contour'}
               </h2>
 
+              {rankedPresets.length === 0 ? (
+                <div className="rounded-[22px] border border-[var(--border)] bg-[var(--surface)] p-7 text-center space-y-3">
+                  <p className="font-serif text-[22px] text-[var(--text)]">
+                    No {category === 'beard' ? 'grooming' : category} options in this category.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setStyleCategory('all')}
+                    className="btn-primary px-5 py-2.5 text-[13px] cursor-pointer"
+                  >
+                    Show All Styles
+                  </button>
+                </div>
+              ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {rankedPresets.map(({ preset, rec }) => {
                   const selected = activePreset.id === preset.id;
@@ -962,32 +1004,49 @@ export function TryOnStudio({
                       aria-pressed={selected}
                       className={`text-left rounded-[22px] p-4 transition-all duration-200 cursor-pointer flex items-center gap-3.5 ${
                         selected
-                          ? 'bg-[var(--text)] text-[var(--background)] shadow-[0_14px_30px_-18px_rgba(36,37,34,0.38)]'
+                          ? 'bg-[var(--surface-strong)] text-[var(--text)] ring-1 ring-[var(--accent)] shadow-[var(--plate-shadow)]'
                           : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
                       }`}
                     >
                       {/* Category-matched visual thumbnail */}
-                      {category === 'hairstyle' && (
-                        <div className="w-[62px] shrink-0 rounded-xl overflow-hidden bg-[var(--background)]">
-                          <HairstyleSilhouetteVisual styleId={preset.id} compact active={selected} />
-                        </div>
-                      )}
-                      {category === 'eyewear' && (
-                        <div
-                          className={`w-[72px] h-[54px] shrink-0 rounded-xl flex items-center justify-center px-2 ${
-                            selected ? 'bg-[var(--background)]/12' : 'bg-[var(--background)]'
-                          }`}
-                        >
-                          <FrameSilhouette
-                            shape={preset.metaLabel.replace(' ', '-') as never}
-                            color={selected ? 'var(--accent)' : 'var(--text)'}
-                            className="w-full h-7"
+                      {category === 'hairstyle' &&
+                        (HAIRSTYLE_MEDIA[preset.id] ? (
+                          <CatalogPhoto
+                            media={HAIRSTYLE_MEDIA[preset.id]}
+                            className="w-[68px] h-[68px] shrink-0 rounded-xl"
                           />
-                        </div>
-                      )}
+                        ) : (
+                          <div className="w-[62px] shrink-0 rounded-xl overflow-hidden bg-[var(--background)]">
+                            <HairstyleSilhouetteVisual styleId={preset.id} compact active={selected} />
+                          </div>
+                        ))}
+                      {category === 'eyewear' &&
+                        (EYEWEAR_MEDIA[preset.id] ? (
+                          <CatalogPhoto
+                            media={EYEWEAR_MEDIA[preset.id]}
+                            className="w-[74px] h-[56px] shrink-0 rounded-xl"
+                          />
+                        ) : (
+                          <div
+                            className={`w-[72px] h-[54px] shrink-0 rounded-xl flex items-center justify-center px-2 ${
+                              selected ? 'bg-[var(--background)]/12' : 'bg-[var(--background)]'
+                            }`}
+                          >
+                            <FrameSilhouette
+                              shape={preset.metaLabel.replace(' ', '-') as never}
+                              color={selected ? 'var(--accent)' : 'var(--text)'}
+                              className="w-full h-7"
+                            />
+                          </div>
+                        ))}
                       {category === 'beard' &&
                         (preset.id === 'clean-shaven' ? (
                           <CleanShavenMark active={selected} />
+                        ) : BEARD_MEDIA[preset.id] ? (
+                          <CatalogPhoto
+                            media={BEARD_MEDIA[preset.id]}
+                            className="w-[64px] h-[64px] shrink-0 rounded-xl"
+                          />
                         ) : (
                           <div className="w-[58px] shrink-0">
                             <BeardMiniVisual beardId={preset.id} />
@@ -996,20 +1055,16 @@ export function TryOnStudio({
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`text-[10.5px] font-semibold uppercase tracking-[0.12em] ${
-                              selected ? 'text-[var(--accent)]' : 'text-[var(--accent-deep)]'
-                            }`}
-                          >
+                          <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
                             {preset.metaLabel}
                           </span>
                           {hasRealAnalysis && rec && (
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums ${
                                 selected
-                                  ? 'bg-[var(--background)]/14 text-[var(--accent)]'
+                                  ? 'bg-[var(--accent)] text-[var(--cta-fg)]'
                                   : isTopPick
-                                    ? 'bg-[var(--text)] text-[var(--accent)]'
+                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
                                     : 'bg-[var(--background)] text-[var(--text-secondary)]'
                               }`}
                             >
@@ -1017,14 +1072,10 @@ export function TryOnStudio({
                             </span>
                           )}
                         </div>
-                        <p className="font-serif text-[18.5px] leading-snug">
+                        <p className="font-serif text-[18.5px] leading-snug text-[var(--text)]">
                           {preset.name}
                         </p>
-                        <p
-                          className={`text-[12px] leading-snug line-clamp-2 ${
-                            selected ? 'text-[var(--background)]/75' : 'text-[var(--text-secondary)]'
-                          }`}
-                        >
+                        <p className="text-[12px] leading-snug line-clamp-2 text-[var(--text-secondary)]">
                           {rec?.whyItSuits ?? preset.description}
                         </p>
                       </div>
@@ -1032,6 +1083,7 @@ export function TryOnStudio({
                   );
                 })}
               </div>
+              )}
             </div>
 
             {/* Collapsible category-specific modifiers */}
@@ -1224,14 +1276,14 @@ export function TryOnStudio({
             </Disclosure>
 
             {/* Consent + Generate Card */}
-            <div className="rounded-[24px] bg-[var(--text)] text-[var(--background)] p-6 space-y-5">
+            <div className="rounded-[24px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                <span className="font-semibold uppercase tracking-[0.15em] text-[var(--accent)] flex items-center gap-1.5">
+                <span className="font-semibold uppercase tracking-[0.15em] text-[var(--accent-deep)] flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Privacy &amp; One-Time Processing
                 </span>
                 {providerStatus && (
-                  <span className="text-[var(--background)]/68">
+                  <span className="text-[var(--text-muted)]">
                     {providerStatus.configured
                       ? `${providerStatus.provider} · ${providerStatus.estimatedCostUsd}`
                       : 'Provider unconfigured'}
@@ -1239,7 +1291,7 @@ export function TryOnStudio({
                 )}
               </div>
 
-              <label className="flex items-start gap-3 cursor-pointer text-[13.5px] leading-relaxed text-[var(--background)]/86">
+              <label className="flex items-start gap-3 cursor-pointer text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
                 <input
                   type="checkbox"
                   checked={consentChecked}
@@ -1251,7 +1303,7 @@ export function TryOnStudio({
                 />
                 <span>
                   I agree to send this photo once to{' '}
-                  <strong className="text-[var(--background)]">
+                  <strong className="text-[var(--text)]">
                     {providerStatus?.provider ?? 'the preview service'}
                   </strong>{' '}
                   to preview <em>{activePreset.name}</em>. Your photo and preview are never stored.
@@ -1260,29 +1312,29 @@ export function TryOnStudio({
 
               <Disclosure
                 title="Technical privacy details"
-                variant="dark"
-                className="rounded-xl overflow-hidden"
+                variant="light"
+                className="rounded-xl overflow-hidden bg-[var(--background)]"
                 contentClassName="p-4"
               >
-                <p className="text-[12.5px] leading-relaxed text-[var(--background)]/78">
-                  Requests are sent statelessly (<code className="text-[12px] text-[var(--accent)]">store: false</code>) with no server-side image storage. Previews stay solely in your current browser tab memory and disappear on reload.
+                <p className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+                  Requests are sent statelessly (<code className="text-[12px] text-[var(--accent-deep)]">store: false</code>) with no server-side image storage. Previews stay solely in your current browser tab memory and disappear on reload.
                 </p>
               </Disclosure>
 
               {genError && (
                 <div
                   role="alert"
-                  className="rounded-xl bg-[var(--accent)]/16 border border-[var(--accent)]/35 px-4 py-3 text-[13px] text-[var(--accent)] flex items-start justify-between gap-3"
+                  className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/40 px-4 py-3 text-[13px] text-[var(--text)] flex items-start justify-between gap-3"
                 >
                   <div className="flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-4 h-4 text-[var(--accent-deep)] shrink-0 mt-0.5" />
                     <span>{genError.message}</span>
                   </div>
                   {genError.retryable && !generating && (
                     <button
                       type="button"
                       onClick={handleGenerate}
-                      className="text-[12px] font-semibold text-[var(--accent)] underline underline-offset-2 shrink-0 cursor-pointer"
+                      className="text-[12px] font-semibold text-[var(--accent-deep)] underline underline-offset-2 shrink-0 cursor-pointer"
                     >
                       Retry
                     </button>
@@ -1297,8 +1349,8 @@ export function TryOnStudio({
                   disabled={!canGenerate}
                   className={`inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[13.5px] font-semibold transition-all whitespace-nowrap ${
                     canGenerate
-                      ? 'bg-[var(--background)] text-[var(--text)] hover:bg-[var(--accent)] cursor-pointer'
-                      : 'bg-[var(--background)]/20 text-[var(--background)]/50 cursor-not-allowed'
+                      ? 'btn-primary cursor-pointer'
+                      : 'bg-[var(--surface-strong)] text-[var(--text-muted)] cursor-not-allowed'
                   }`}
                 >
                   {generating ? (
@@ -1318,14 +1370,14 @@ export function TryOnStudio({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-5 py-3.5 rounded-full bg-[var(--background)]/10 hover:bg-[var(--background)]/18 text-[13px] font-medium text-[var(--background)] transition-colors cursor-pointer"
+                    className="btn-secondary px-5 py-3.5 text-[13px] cursor-pointer"
                   >
                     Upload portrait
                   </button>
                 )}
 
                 {activePreview && !generating && (
-                  <span className="text-[12px] text-[var(--accent)] flex items-center gap-1.5">
+                  <span className="text-[12px] text-[var(--accent-deep)] flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Ready ({(activePreview.processingMs / 1000).toFixed(1)}s)
                   </span>

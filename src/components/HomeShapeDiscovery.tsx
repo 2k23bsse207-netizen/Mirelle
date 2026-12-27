@@ -1,11 +1,14 @@
 'use client';
 
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ArrowRight, Info } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { CatalogPhoto } from '@/components/CatalogPhoto';
+import { FACE_SHAPE_MEDIA } from '@/data/catalogMedia';
 import { SHAPE_PROPORTION_GUIDE } from '@/data/editorialVisuals';
 import { FACE_SHAPES, FACE_SHAPE_MAP } from '@/data/faceShapes';
+import { useHydratedReducedMotion } from '@/lib/useHydratedReducedMotion';
 import type { FaceShapeId } from '@/types/styling';
 
 const MINI_CONTOURS: Record<FaceShapeId, string> = {
@@ -66,24 +69,28 @@ const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 export function HomeShapeDiscovery() {
   const [featuredShapeId, setFeaturedShapeId] = useState<FaceShapeId>('oval');
-  const prefersReducedMotion = useReducedMotion();
+  const [viewMode, setViewMode] = useState<'photo' | 'diagram'>('photo');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const prefersReducedMotion = useHydratedReducedMotion();
   const featuredShape = FACE_SHAPE_MAP[featuredShapeId];
   const metrics = SHAPE_PROPORTION_GUIDE[featuredShapeId];
   const diagram = DIAGRAM_PATHS[featuredShapeId];
 
-  const handleKeyNav = (e: KeyboardEvent, idx: number) => {
+  const handleKeyNav = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    let nextIdx: number | null = null;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      setFeaturedShapeId(FACE_SHAPES[(idx + 1) % FACE_SHAPES.length].id);
+      nextIdx = (idx + 1) % FACE_SHAPES.length;
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      setFeaturedShapeId(FACE_SHAPES[(idx - 1 + FACE_SHAPES.length) % FACE_SHAPES.length].id);
+      nextIdx = (idx - 1 + FACE_SHAPES.length) % FACE_SHAPES.length;
     } else if (e.key === 'Home') {
-      e.preventDefault();
-      setFeaturedShapeId(FACE_SHAPES[0].id);
+      nextIdx = 0;
     } else if (e.key === 'End') {
+      nextIdx = FACE_SHAPES.length - 1;
+    }
+    if (nextIdx !== null) {
       e.preventDefault();
-      setFeaturedShapeId(FACE_SHAPES[FACE_SHAPES.length - 1].id);
+      setFeaturedShapeId(FACE_SHAPES[nextIdx].id);
+      tabRefs.current[nextIdx]?.focus();
     }
   };
 
@@ -95,7 +102,7 @@ export function HomeShapeDiscovery() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Row of 6 compact horizontal selector pills */}
       <div
         className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 lg:gap-3"
@@ -107,12 +114,18 @@ export function HomeShapeDiscovery() {
           return (
             <button
               key={shape.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
+              id={`shape-tab-${shape.id}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={`shape-panel-${shape.id}`}
+              tabIndex={active ? 0 : -1}
               onClick={() => setFeaturedShapeId(shape.id)}
               onKeyDown={(e) => handleKeyNav(e, idx)}
-              className={`group h-[44px] rounded-[10px] px-4 flex items-center justify-between gap-2 text-left transition-all duration-200 cursor-pointer ${
+              className={`group h-[44px] rounded-[10px] px-3.5 sm:px-4 flex items-center justify-between gap-2 text-left transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 active
                   ? 'bg-[var(--shape-pill-active-bg)] text-[var(--shape-pill-active-fg)] border border-[var(--shape-pill-active-bg)] shadow-[0_8px_22px_-10px_rgba(0,0,0,0.4)]'
                   : 'bg-[var(--shape-pill-bg)] text-[var(--text)] border border-[var(--border)] hover:border-[var(--accent)]'
@@ -137,32 +150,73 @@ export function HomeShapeDiscovery() {
       </div>
 
       {/* Showcase Card */}
-      <div className="relative overflow-hidden rounded-[20px] bg-[var(--shape-card-bg)] border border-[var(--border)] p-6 sm:p-8 lg:p-12 shadow-[var(--plate-shadow)]">
+      <div className="relative overflow-hidden rounded-[20px] bg-[var(--shape-card-bg)] border border-[var(--border)] p-5 sm:p-8 lg:p-12 shadow-[var(--plate-shadow)]">
         {/* Subtle decorative drafting arc on bottom-right corner */}
         <svg
           aria-hidden="true"
           viewBox="0 0 400 260"
           fill="none"
-          className="pointer-events-none absolute -right-12 -bottom-16 w-[360px] h-[240px] opacity-30"
+          className="pointer-events-none absolute -right-12 -bottom-16 w-[360px] h-[240px] opacity-25"
         >
           <circle cx="320" cy="240" r="190" stroke="var(--accent)" strokeWidth="0.9" />
           <circle cx="320" cy="240" r="240" stroke="var(--accent)" strokeWidth="0.7" strokeDasharray="3 6" />
         </svg>
 
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Left: Minimalist Fine-Line Anatomical Face Illustration */}
-          <div className="md:col-span-5 flex justify-center">
-            <AnimatePresence mode="wait" initial={false}>
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-8 lg:gap-12 items-center">
+          {/* Left: Real Studio Portrait with Optional Proportion Diagram Toggle */}
+          <div className="md:col-span-5 space-y-3">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--surface)]">
+              {/* Keep all 6 face-shape portraits mounted for zero-flicker instant crossfade */}
+              {FACE_SHAPES.map((shape) => {
+                const isSelected = shape.id === featuredShape.id;
+                const active = isSelected && viewMode === 'photo';
+                return (
+                  <motion.div
+                    key={shape.id}
+                    id={`shape-panel-${shape.id}`}
+                    role="tabpanel"
+                    aria-labelledby={`shape-tab-${shape.id}`}
+                    aria-hidden={!active}
+                    initial={false}
+                    animate={{
+                      opacity: active ? 1 : 0,
+                      scale: prefersReducedMotion ? 1 : active ? 1 : 1.03,
+                    }}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0 }
+                        : { duration: 0.36, ease: EASE_OUT }
+                    }
+                    className={`absolute inset-0 ${
+                      active ? 'z-20' : 'z-10 pointer-events-none'
+                    }`}
+                  >
+                    <CatalogPhoto
+                      media={FACE_SHAPE_MEDIA[shape.id]}
+                      className="w-full h-full"
+                    />
+                  </motion.div>
+                );
+              })}
+
+              {/* Optional anatomical proportion diagram view */}
               <motion.div
-                key={featuredShape.id}
-                initial={prefersReducedMotion ? false : { opacity: 0.35, scale: 0.97 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0.35, scale: 0.98 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: EASE_OUT }}
-                className="w-full max-w-[270px]"
+                aria-hidden={viewMode !== 'diagram'}
+                initial={false}
+                animate={{
+                  opacity: viewMode === 'diagram' ? 1 : 0,
+                  scale: prefersReducedMotion ? 1 : viewMode === 'diagram' ? 1 : 0.97,
+                }}
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0 }
+                    : { duration: 0.28, ease: EASE_OUT }
+                }
+                className={`absolute inset-0 flex items-center justify-center bg-[var(--shape-card-bg)] p-3 ${
+                  viewMode === 'diagram' ? 'z-30' : 'z-0 pointer-events-none'
+                }`}
               >
-                <svg viewBox="0 0 260 280" fill="none" className="w-full h-auto" aria-hidden="true">
-                  {/* Faint vertical midline */}
+                <svg viewBox="0 0 260 280" fill="none" className="h-full max-h-[250px] w-auto" aria-hidden="true">
                   <line
                     x1="130"
                     y1="42"
@@ -172,8 +226,6 @@ export function HomeShapeDiscovery() {
                     strokeWidth="0.9"
                     strokeDasharray="3 3"
                   />
-
-                  {/* Left vertical height bracket */}
                   <line x1="42" y1="54" x2="42" y2="216" stroke="var(--diagram-muted)" strokeWidth="0.85" />
                   <line x1="38" y1="54" x2="46" y2="54" stroke="var(--diagram-muted)" strokeWidth="0.85" />
                   <line x1="38" y1="216" x2="46" y2="216" stroke="var(--diagram-muted)" strokeWidth="0.85" />
@@ -188,19 +240,13 @@ export function HomeShapeDiscovery() {
                   >
                     Face Height
                   </text>
-
-                  {/* Soft filled silhouette */}
                   <path
                     d={diagram.outline}
                     fill="var(--diagram-fill)"
                     stroke="var(--accent)"
                     strokeWidth="1.5"
                   />
-
-                  {/* Subtle hairline arch */}
                   <path d={diagram.hair} stroke="var(--diagram-ink)" strokeWidth="1" opacity="0.55" />
-
-                  {/* Delicate classical facial feature lines */}
                   <g stroke="var(--diagram-ink)" strokeLinecap="round" opacity="0.55">
                     <path d="M98 112 Q111 107 121 111" strokeWidth="1" />
                     <path d="M139 111 Q149 107 162 112" strokeWidth="1" />
@@ -210,15 +256,11 @@ export function HomeShapeDiscovery() {
                     <path d="M114 176 Q130 181 146 176" strokeWidth="1" />
                     <path d="M119 178 Q130 185 141 178" strokeWidth="0.7" opacity="0.7" />
                   </g>
-
-                  {/* Neck & shoulders */}
                   <path
                     d="M106 208 L104 236 C86 240, 66 248, 56 258 M154 208 L156 236 C174 240, 194 248, 204 258"
                     stroke="var(--diagram-muted)"
                     strokeWidth="0.95"
                   />
-
-                  {/* Three subtle horizontal dimension lines + right labels */}
                   <line
                     x1={130 - diagram.fhWidth / 2}
                     y1="92"
@@ -232,7 +274,6 @@ export function HomeShapeDiscovery() {
                   <text x="223" y="95" fontSize="8" fill="var(--text-muted)">
                     {metrics.forehead}
                   </text>
-
                   <line
                     x1={130 - diagram.cbWidth / 2}
                     y1="132"
@@ -246,7 +287,6 @@ export function HomeShapeDiscovery() {
                   <text x="223" y="135" fontSize="8" fontWeight="600" fill="var(--accent-deep)">
                     {metrics.cheekbones}
                   </text>
-
                   <line
                     x1={130 - diagram.jawWidth / 2}
                     y1="178"
@@ -260,72 +300,104 @@ export function HomeShapeDiscovery() {
                   <text x="223" y="181" fontSize="8" fill="var(--text-muted)">
                     {metrics.jawline}
                   </text>
-
-                  {/* Bottom Face Width label */}
                   <line x1="78" y1="252" x2="182" y2="252" stroke="var(--diagram-muted)" strokeWidth="0.7" />
                   <text x="130" y="268" textAnchor="middle" fontSize="8.5" fill="var(--text-muted)" letterSpacing="0.06em">
                     Face Width
                   </text>
                 </svg>
               </motion.div>
-            </AnimatePresence>
+            </div>
+
+            {/* Subtle toggle between Portrait and Proportion Diagram */}
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <span className="text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                {viewMode === 'photo' ? 'Studio study' : 'Proportion guide'}
+              </span>
+              <div
+                className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0.5 text-[11px] font-medium"
+                role="group"
+                aria-label="Face shape visual mode"
+              >
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'photo'}
+                  onClick={() => setViewMode('photo')}
+                  className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer min-h-[40px] ${
+                    viewMode === 'photo'
+                      ? 'bg-[var(--text)] text-[var(--background)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  Portrait
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'diagram'}
+                  onClick={() => setViewMode('diagram')}
+                  className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer min-h-[40px] ${
+                    viewMode === 'diagram'
+                      ? 'bg-[var(--text)] text-[var(--background)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  Diagram
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Right: Shape Summary, Proportion Bars & CTA */}
+          {/* Right: Shape Summary, Proportion Bars & CTA — synchronized immediately with photo */}
           <div className="md:col-span-7 space-y-5 max-w-[520px]">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={featuredShape.id}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: EASE_OUT }}
-                className="space-y-4"
-              >
-                <p className="text-[11.5px] font-medium tracking-[0.06em] text-[var(--accent-deep)] tabular-nums">
-                  Shape <span aria-hidden="true">•</span> {featuredShape.proportions.lengthToWidth} ratio
+            <motion.div
+              key={featuredShape.id}
+              initial={prefersReducedMotion ? false : { opacity: 0.35, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.32, ease: EASE_OUT }}
+              className="space-y-4"
+            >
+              <p className="text-[11.5px] font-medium tracking-[0.06em] text-[var(--accent-deep)] tabular-nums">
+                Shape <span aria-hidden="true">•</span> {featuredShape.proportions.lengthToWidth} ratio
+              </p>
+
+              <div className="space-y-1.5">
+                <h3 className="font-serif text-[clamp(2rem,3.2vw,2.75rem)] leading-none text-[var(--text)]">
+                  {featuredShape.name}
+                </h3>
+                <p className="text-[13.5px] leading-[1.6] text-[var(--text-secondary)]">
+                  {featuredShape.shortLine}
                 </p>
+              </div>
 
-                <div className="space-y-1.5">
-                  <h3 className="font-serif text-[clamp(2rem,3.2vw,2.75rem)] leading-none text-[var(--text)]">
-                    {featuredShape.name}
-                  </h3>
-                  <p className="text-[13.5px] leading-[1.6] text-[var(--text-secondary)]">
-                    {featuredShape.shortLine}
-                  </p>
-                </div>
-
-                {/* 4 Slim Horizontal Proportion Bars */}
-                <div className="space-y-2.5 pt-2">
-                  {bars.map((bar) => (
-                    <div key={bar.label} className="grid grid-cols-[92px_1fr] items-center gap-3">
-                      <span className="text-[11.5px] text-[var(--text-muted)]">
-                        {bar.label}
-                      </span>
-                      <div className="h-[4px] w-full rounded-full overflow-hidden bg-[var(--diagram-track)]">
-                        <motion.div
-                          initial={false}
-                          animate={{ scaleX: bar.value / 100 }}
-                          transition={{ duration: 0.4, ease: EASE_OUT }}
-                          style={{ transformOrigin: 'left center' }}
-                          className="h-full rounded-full bg-[var(--accent)]"
-                        />
-                      </div>
+              {/* 4 Slim Horizontal Proportion Bars */}
+              <div className="space-y-2.5 pt-2">
+                {bars.map((bar) => (
+                  <div key={bar.label} className="grid grid-cols-[88px_1fr] sm:grid-cols-[92px_1fr] items-center gap-3">
+                    <span className="text-[11.5px] text-[var(--text-muted)]">
+                      {bar.label}
+                    </span>
+                    <div className="h-[4px] w-full rounded-full overflow-hidden bg-[var(--diagram-track)]">
+                      <motion.div
+                        initial={false}
+                        animate={{ scaleX: bar.value / 100 }}
+                        transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: EASE_OUT }}
+                        style={{ transformOrigin: 'left center' }}
+                        className="h-full rounded-full bg-[var(--accent)]"
+                      />
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))}
+              </div>
 
-                <div className="flex items-start gap-2 pt-2 text-[12px] leading-[1.55] text-[var(--text-secondary)]">
-                  <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent-deep)]" />
-                  <p>{featuredShape.stylingGoal}</p>
-                </div>
-              </motion.div>
-            </AnimatePresence>
+              <div className="flex items-start gap-2 pt-2 text-[12.5px] leading-[1.55] text-[var(--text-secondary)]">
+                <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent-deep)]" />
+                <p>{featuredShape.stylingGoal}</p>
+              </div>
+            </motion.div>
 
             <div className="pt-1">
               <Link
                 href={`/guides?shape=${featuredShape.id}`}
-                className="group btn-primary min-h-[42px] px-6 py-2.5 text-[12.5px] whitespace-nowrap"
+                className="group btn-primary min-h-[46px] w-full sm:w-auto justify-center px-6 py-2.5 text-[13px] whitespace-nowrap"
               >
                 View Detailed Analysis
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />

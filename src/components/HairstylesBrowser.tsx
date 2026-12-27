@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { AlertTriangle, ArrowRight, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { CatalogPhoto } from '@/components/CatalogPhoto';
 import { Disclosure } from '@/components/Disclosure';
 import { CaliperRule } from '@/components/FacialGeometryArtwork';
 import { HairstyleSilhouetteVisual } from '@/components/InteractiveVisuals';
@@ -12,17 +13,20 @@ import {
   RecommendationDetailDrawer,
   type AnyScoredRecommendation,
 } from '@/components/RecommendationDetailDrawer';
+import { StyleCategoryFilter } from '@/components/StyleCategoryFilter';
 import { StylingPreferencesBar } from '@/components/StylingPreferencesBar';
 import { usePortrait } from '@/context/PortraitContext';
+import { HAIRSTYLE_MEDIA } from '@/data/catalogMedia';
 import { FACE_SHAPES, FACE_SHAPE_MAP } from '@/data/faceShapes';
 import { HAIRSTYLE_ATTRIBUTES } from '@/data/recommendations';
 import {
   DEFAULT_STYLING_PREFERENCES,
+  formatStyleCategoryLabel,
+  matchesStyleCategory,
   type FaceShapeId,
   type HairLength,
   type HairTexturePreference,
   type MaintenancePreference,
-  type StyleDirection,
 } from '@/types/styling';
 
 interface HairstylesBrowserProps {
@@ -32,13 +36,6 @@ interface HairstylesBrowserProps {
 type FringeFilter = 'any' | 'fringe' | 'open';
 
 const LENGTH_OPTIONS: HairLength[] = ['All', 'Short', 'Medium', 'Long'];
-
-const STYLE_DIRECTIONS: Array<{ value: StyleDirection; label: string }> = [
-  { value: 'all', label: 'All Styles' },
-  { value: 'masculine', label: 'Masculine' },
-  { value: 'feminine', label: 'Feminine' },
-  { value: 'androgynous', label: 'Androgynous' },
-];
 
 const TEXTURE_FILTERS: Array<{ value: HairTexturePreference; label: string }> = [
   { value: 'any', label: 'Any' },
@@ -66,12 +63,18 @@ function cap(word: string): string {
 }
 
 export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserProps) {
-  const { uploadedPhoto, preferences, updatePreference, resetPreferences, stylingPlan } =
-    usePortrait();
+  const {
+    uploadedPhoto,
+    preferences,
+    updatePreference,
+    resetPreferences,
+    styleCategory,
+    setStyleCategory,
+    stylingPlan,
+  } = usePortrait();
   const analysisShape = uploadedPhoto?.analysis?.primaryShape ?? null;
   const hasRealAnalysis = Boolean(analysisShape);
 
-  const [directionFilter, setDirectionFilter] = useState<StyleDirection>('all');
   const [shapeFilter, setShapeFilter] = useState<FaceShapeId | 'all'>(initialShape);
   const [lengthFilter, setLengthFilter] = useState<HairLength>('All');
   const [textureFilter, setTextureFilter] = useState<HairTexturePreference>('any');
@@ -79,13 +82,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
   const [maintenanceFilter, setMaintenanceFilter] = useState<MaintenancePreference>('any');
   const [selectedRec, setSelectedRec] = useState<AnyScoredRecommendation | null>(null);
 
-  const handleSelectDirection = (dir: StyleDirection) => {
-    setDirectionFilter(dir);
-    updatePreference('styleDirection', dir);
-  };
-
   const activePrefCount = [
-    preferences.styleDirection !== DEFAULT_STYLING_PREFERENCES.styleDirection,
     preferences.hairLength !== DEFAULT_STYLING_PREFERENCES.hairLength,
     preferences.hairTexture !== DEFAULT_STYLING_PREFERENCES.hairTexture,
     preferences.maintenance !== DEFAULT_STYLING_PREFERENCES.maintenance,
@@ -103,8 +100,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
     return stylingPlan.hairstyles.filter((entry) => {
       const { item } = entry;
       const attrs = HAIRSTYLE_ATTRIBUTES[item.id];
-      const matchesDirection =
-        directionFilter === 'all' || item.styleDirections.includes(directionFilter);
+      const matchesCategory = matchesStyleCategory(item.styleCategories, styleCategory);
       const matchesShape = shapeFilter === 'all' || item.bestFor.includes(shapeFilter);
       const matchesLength = lengthFilter === 'All' || item.length === lengthFilter;
       const matchesTexture =
@@ -116,7 +112,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
         maintenanceFilter === 'any' || (attrs ? attrs.maintenance === maintenanceFilter : true);
 
       return (
-        matchesDirection &&
+        matchesCategory &&
         matchesShape &&
         matchesLength &&
         matchesTexture &&
@@ -126,7 +122,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
     });
   }, [
     stylingPlan.hairstyles,
-    directionFilter,
+    styleCategory,
     shapeFilter,
     lengthFilter,
     textureFilter,
@@ -135,17 +131,16 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
   ]);
 
   const resetAllFilters = () => {
-    setDirectionFilter('all');
+    setStyleCategory('all');
     setShapeFilter('all');
     setLengthFilter('All');
     setTextureFilter('any');
     setFringeFilter('any');
     setMaintenanceFilter('any');
-    updatePreference('styleDirection', 'all');
   };
 
   const hasAnyFilter =
-    directionFilter !== 'all' ||
+    styleCategory !== 'all' ||
     lengthFilter !== 'All' ||
     shapeFilter !== 'all' ||
     textureFilter !== 'any' ||
@@ -159,13 +154,13 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
     <div className="bg-[var(--background)]">
       <section className="relative overflow-hidden bg-[var(--surface)]">
         <SectionBackdrop variant="banner" />
-        <div className="relative z-10 mx-auto max-w-[1360px] px-6 lg:px-10 py-10 lg:py-14">
+        <div className="relative z-10 mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10 py-10 lg:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-8 space-y-3.5">
               <p className="text-[12px] font-medium tracking-[0.06em] text-[var(--accent-deep)]">
                 {hasRealAnalysis ? 'Personalized hairstyle guide' : 'Hairstyle catalogue'}
               </p>
-              <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[var(--text)] text-balance">
+              <h1 className="font-serif text-[clamp(2.25rem,4.5vw,3.9rem)] leading-[1.04] tracking-[-0.02em] text-[var(--text)] text-balance">
                 Cuts chosen for <em className="italic text-[var(--accent)]">line &amp; movement</em>.
               </h1>
             </div>
@@ -174,27 +169,27 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
               <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
                 {hasRealAnalysis && analysisShape
                   ? `Ordered using your ${FACE_SHAPE_MAP[analysisShape].name} proportions (${uploadedPhoto!.analysis!.measurements.faceHeightToWidthRatio} H÷W) and optional preferences.`
-                  : 'Fifteen illustrated cuts spanning short, medium, and long lengths, natural textures, fringe styles, and optional style directions.'}
+                  : 'Fifteen photographed cuts spanning short, medium, and long lengths, natural textures, fringe styles, and optional style directions.'}
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      <div className="mx-auto max-w-[1360px] px-6 lg:px-10 py-8 lg:py-12 space-y-8">
+      <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10 py-8 lg:py-12 space-y-8">
         {hasRealAnalysis && (
-          <div className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--surface)] text-[var(--text)] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-[12px] font-medium text-[var(--accent)]">
+              <p className="text-[12px] font-medium text-[var(--accent-deep)]">
                 {stylingPlan.confidenceLabel} · Active proportion guide
               </p>
-              <p className="text-[13.5px] text-[var(--background)]/82 max-w-[68ch]">
+              <p className="text-[13.5px] text-[var(--text-secondary)] max-w-[68ch]">
                 {stylingPlan.goalSummary} {stylingPlan.hairstyleStrategy.fringe}
               </p>
             </div>
             <Link
               href="/results"
-              className="text-[13px] font-medium text-[var(--accent)] hover:text-[var(--background)] inline-flex items-center gap-1.5 whitespace-nowrap min-h-[40px]"
+              className="text-[13px] font-medium text-[var(--accent-deep)] hover:text-[var(--text)] inline-flex items-center gap-1.5 whitespace-nowrap min-h-[40px]"
             >
               Back to my results
               <ArrowRight className="w-3.5 h-3.5" />
@@ -202,50 +197,30 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
           </div>
         )}
 
-        {/* Primary browse controls: Style Direction + Length */}
+        {/* Primary browse controls: Category (Men / Women / All) + Length */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="space-y-2">
-            <div
-              className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[var(--surface)] p-1"
-              role="tablist"
-              aria-label="Style direction filter"
-            >
-              {STYLE_DIRECTIONS.map((dir) => {
-                const active = directionFilter === dir.value;
-                return (
-                  <button
-                    key={dir.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => handleSelectDirection(dir.value)}
-                    className={`min-h-[40px] px-4 py-2 rounded-full text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] ${
-                      active
-                        ? 'bg-[var(--text)] text-[var(--background)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    {dir.label}
-                  </button>
-                );
-              })}
-            </div>
+            <StyleCategoryFilter
+              value={styleCategory}
+              onChange={setStyleCategory}
+              ariaLabel="Hairstyle category filter"
+            />
             <p className="text-[12px] text-[var(--text-muted)] pl-1">
-              Optional preference only—never inferred from your photograph.
-              {directionFilter !== 'all' && (
+              Optional filter only—never inferred from your photograph.
+              {styleCategory !== 'all' && (
                 <button
                   type="button"
-                  onClick={() => handleSelectDirection('all')}
+                  onClick={() => setStyleCategory('all')}
                   className="ml-2 underline underline-offset-2 text-[var(--accent-deep)] hover:text-[var(--text)] cursor-pointer"
                 >
-                  Show All Styles
+                  Show All
                 </button>
               )}
             </p>
           </div>
 
           <div
-            className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[var(--surface)] p-1 self-start shrink-0"
+            className="inline-flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-[var(--border)] bg-[var(--surface)] p-1 self-start w-full sm:w-auto shrink-0"
             role="group"
             aria-label="Hair length filter"
           >
@@ -396,16 +371,10 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
           >
             <StylingPreferencesBar
               preferences={preferences}
-              onChange={(key, value) => {
-                if (key === 'styleDirection') {
-                  setDirectionFilter(value as StyleDirection);
-                }
-                updatePreference(key, value);
-              }}
-              onReset={() => {
-                setDirectionFilter('all');
-                resetPreferences();
-              }}
+              onChange={updatePreference}
+              onReset={resetPreferences}
+              styleCategory={styleCategory}
+              onStyleCategoryChange={setStyleCategory}
               groups={['styleDirection', 'hairLength', 'hairTexture', 'maintenance', 'desiredAppearance']}
               heading="Personal hair preferences"
               compact
@@ -418,7 +387,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
           <p>
             Showing {filtered.length} of {stylingPlan.hairstyles.length}{' '}
             {filtered.length === 1 ? 'hairstyle' : 'hairstyles'}
-            {directionFilter !== 'all' ? ` · ${cap(directionFilter)}` : ''}
+            {styleCategory !== 'all' ? ` · ${cap(styleCategory)}` : ''}
             {lengthFilter !== 'All' ? ` · ${lengthFilter}` : ''}
             {shapeFilter !== 'all' ? ` · ${FACE_SHAPE_MAP[shapeFilter].name}` : ''}
             {textureFilter !== 'any' ? ` · ${cap(textureFilter)}` : ''}
@@ -427,7 +396,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
           </p>
           <div className="flex items-center gap-4">
             <span className="text-[12px] text-[var(--text-muted)] hidden sm:inline">
-              Illustrated proportion guides (not stock photos)
+              Studio portrait photography
             </span>
             {hasAnyFilter && (
               <button
@@ -451,7 +420,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
                 featuredEntry.matchTier === 'Less suited' ||
                 featuredEntry.matchTier === 'Consider with care';
               const texturesText = attrs ? attrs.textures.map(cap).join(', ') : '';
-              const directionsText = style.styleDirections.map(cap).join(', ');
+              const directionsText = formatStyleCategoryLabel(style.styleCategories);
 
               return (
                 <article className="rounded-[26px] bg-[var(--surface)] p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -459,10 +428,19 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
                     <button
                       type="button"
                       onClick={() => setSelectedRec(featuredEntry)}
-                      className="block w-full max-w-[360px] mx-auto cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--text)] rounded-[18px]"
+                      className="group block w-full max-w-[380px] mx-auto cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--text)] rounded-[18px] overflow-hidden"
                       aria-label={`Inspect details for ${style.name}`}
                     >
-                      <HairstyleSilhouetteVisual styleId={style.id} active />
+                      {HAIRSTYLE_MEDIA[style.id] ? (
+                        <CatalogPhoto
+                          media={HAIRSTYLE_MEDIA[style.id]}
+                          priority
+                          className="w-full aspect-[4/3.8] rounded-[18px] border border-[var(--border)]"
+                          imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                        />
+                      ) : (
+                        <HairstyleSilhouetteVisual styleId={style.id} active />
+                      )}
                     </button>
                   </div>
 
@@ -552,7 +530,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
                 const isCaution =
                   entry.matchTier === 'Less suited' || entry.matchTier === 'Consider with care';
                 const texturesText = attrs ? attrs.textures.map(cap).join(', ') : '';
-                const directionsText = style.styleDirections.map(cap).join(' · ');
+                const directionsText = formatStyleCategoryLabel(style.styleCategories);
 
                 return (
                   <motion.article
@@ -564,10 +542,18 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
                       <button
                         type="button"
                         onClick={() => setSelectedRec(entry)}
-                        className="block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] rounded-[16px]"
+                        className="block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] rounded-[16px] overflow-hidden"
                         aria-label={`Inspect details for ${style.name}`}
                       >
-                        <HairstyleSilhouetteVisual styleId={style.id} compact />
+                        {HAIRSTYLE_MEDIA[style.id] ? (
+                          <CatalogPhoto
+                            media={HAIRSTYLE_MEDIA[style.id]}
+                            className="w-full aspect-[4/4.1] rounded-[16px] border border-[var(--border)]/70"
+                            imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+                          />
+                        ) : (
+                          <HairstyleSilhouetteVisual styleId={style.id} compact />
+                        )}
                       </button>
 
                       <div className="space-y-2 px-0.5">
@@ -640,7 +626,7 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
                         </button>
                         <Link
                           href={`/try-on?category=hairstyle&style=${style.id}`}
-                          className="flex-1 min-h-[42px] py-2 px-3.5 rounded-full bg-[var(--text)] hover:bg-[var(--text)] text-[13px] font-medium text-[var(--background)] inline-flex items-center justify-center transition-colors whitespace-nowrap"
+                          className="flex-1 min-h-[42px] py-2 px-3.5 rounded-full bg-[var(--cta-bg)] hover:bg-[var(--cta-hover)] text-[13px] font-semibold text-[var(--cta-fg)] inline-flex items-center justify-center transition-colors whitespace-nowrap"
                         >
                           Try on
                         </Link>

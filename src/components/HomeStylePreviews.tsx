@@ -36,7 +36,7 @@ export function HomeStylePreviews() {
   const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({});
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8 sm:space-y-10">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2.5 max-w-xl">
           <div className="flex items-center gap-3">
@@ -45,7 +45,7 @@ export function HomeStylePreviews() {
             </p>
             <span aria-hidden="true" className="h-px w-12 bg-[var(--accent)]/40" />
           </div>
-          <h2 className="font-serif text-[clamp(2.1rem,3.6vw,2.95rem)] leading-[1.06] text-[var(--text)]">
+          <h2 className="font-serif text-[clamp(2rem,3.6vw,2.95rem)] leading-[1.06] text-[var(--text)]">
             Dedicated catalogues,
             <br />
             <em className="italic text-[var(--accent)]">open to all.</em>

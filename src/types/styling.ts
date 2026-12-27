@@ -29,11 +29,31 @@ export type HairLength = 'All' | 'Short' | 'Medium' | 'Long';
 
 export type StyleDirection = 'all' | 'masculine' | 'feminine' | 'androgynous';
 
+export type StyleAudience = 'men' | 'women';
+export type StyleCategory = 'all' | StyleAudience;
+
+export function matchesStyleCategory(
+  categories: StyleAudience[],
+  selected: StyleCategory
+): boolean {
+  return selected === 'all' || categories.includes(selected);
+}
+
+export function formatStyleCategoryLabel(categories: StyleAudience[]): string {
+  const hasMen = categories.includes('men');
+  const hasWomen = categories.includes('women');
+  if (hasMen && hasWomen) return 'Unisex · Men & Women';
+  if (hasMen) return 'Men';
+  if (hasWomen) return 'Women';
+  return 'All';
+}
+
 export interface HairstyleRecommendation {
   id: string;
   name: string;
   length: Exclude<HairLength, 'All'>;
   styleDirections: Array<Exclude<StyleDirection, 'all'>>;
+  styleCategories: StyleAudience[];
   summary: string;
   whyItWorks: string;
   bestFor: FaceShapeId[];
@@ -70,6 +90,7 @@ export interface EyewearRecommendation {
   name: string;
   shape: FrameShapeId;
   styleDirections: Array<Exclude<StyleDirection, 'all'>>;
+  styleCategories: StyleAudience[];
   summary: string;
   geometryNote: string;
   bestFor: FaceShapeId[];
@@ -80,6 +101,7 @@ export interface EyewearRecommendation {
 export interface BeardRecommendation {
   id: string;
   name: string;
+  styleCategories: StyleAudience[];
   summary: string;
   balanceEffect: string;
   bestFor: FaceShapeId[];
@@ -509,6 +531,7 @@ export interface TryOnPreset {
   name: string;
   shortLabel: string;
   description: string;
+  styleCategories: StyleAudience[];
   /** True when the preset maps directly to a Phase 2 recommendation catalog ID. */
   linkedToCatalog: boolean;
   /** Optional Phase 2 badge text (e.g. length band, frame shape, beard length). */

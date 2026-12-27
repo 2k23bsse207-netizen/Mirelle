@@ -94,9 +94,9 @@ export function FaceShapeDiagram({
   const geom = SHAPE_PATHS[shape];
   const isDark = variant === 'dark';
   const mainStroke = strokeColor ?? (isDark ? 'var(--accent)' : 'var(--text)');
-  const axisStroke = isDark ? 'rgba(185, 154, 114, 0.36)' : 'rgba(185, 154, 114, 0.52)';
+  const axisStroke = isDark ? 'rgba(198, 167, 131, 0.36)' : 'rgba(198, 167, 131, 0.52)';
   const nodeColor = isDark ? 'var(--background)' : 'var(--accent)';
-  const fillColor = isDark ? 'rgba(185, 154, 114, 0.09)' : 'rgba(185, 154, 114, 0.08)';
+  const fillColor = isDark ? 'rgba(198, 167, 131, 0.09)' : 'rgba(198, 167, 131, 0.08)';
 
   return (
     <svg

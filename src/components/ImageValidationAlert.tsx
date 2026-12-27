@@ -72,7 +72,7 @@ export function ImageValidationAlert({
               <button
                 type="button"
                 onClick={onChooseAnother}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--text)] text-[var(--background)] text-[12.5px] font-medium hover:bg-[var(--text)] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--cta-bg)] text-[var(--cta-fg)] text-[12.5px] font-medium hover:bg-[var(--cta-hover)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5" strokeWidth={1.8} />
                 Choose another image

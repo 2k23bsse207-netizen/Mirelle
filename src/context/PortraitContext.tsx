@@ -14,11 +14,13 @@ import { generatePersonalizedStylingPlan } from '@/lib/recommendationEngine';
 import {
   DEFAULT_STYLING_PREFERENCES,
   type PersonalizedStylingPlan,
+  type StyleCategory,
   type StylingPreferences,
   type UploadedPhotoState,
 } from '@/types/styling';
 
 const PREFS_STORAGE_KEY = 'mirelle_styling_preferences_v1';
+const STYLE_CATEGORY_STORAGE_KEY = 'mirelle_style_category_v1';
 
 interface PortraitContextValue {
   uploadedPhoto: UploadedPhotoState | null;
@@ -29,6 +31,8 @@ interface PortraitContextValue {
     value: StylingPreferences[K]
   ) => void;
   resetPreferences: () => void;
+  styleCategory: StyleCategory;
+  setStyleCategory: (category: StyleCategory) => void;
   stylingPlan: PersonalizedStylingPlan;
 }
 
@@ -39,6 +43,7 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<StylingPreferences>(
     DEFAULT_STYLING_PREFERENCES
   );
+  const [styleCategory, setStyleCategoryState] = useState<StyleCategory>('all');
   const latestUrlRef = useRef<string | null>(null);
   const latestFrameUrlsRef = useRef<string[]>([]);
 
@@ -58,6 +63,10 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
           beardPreference: parsed.beardPreference ?? prev.beardPreference,
         }));
       }
+      const savedCategory = window.localStorage.getItem(STYLE_CATEGORY_STORAGE_KEY);
+      if (savedCategory === 'men' || savedCategory === 'women' || savedCategory === 'all') {
+        setStyleCategoryState(savedCategory);
+      }
     } catch {
       // Ignore storage access errors
     }
@@ -70,6 +79,15 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
       // Ignore storage quota / privacy errors
     }
   };
+
+  const setStyleCategory = useCallback((next: StyleCategory) => {
+    setStyleCategoryState(next);
+    try {
+      window.localStorage.setItem(STYLE_CATEGORY_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage quota / privacy errors
+    }
+  }, []);
 
   const updatePreference = useCallback(
     <K extends keyof StylingPreferences>(key: K, value: StylingPreferences[K]) => {
@@ -122,6 +140,8 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
         preferences,
         updatePreference,
         resetPreferences,
+        styleCategory,
+        setStyleCategory,
         stylingPlan,
       }}
     >

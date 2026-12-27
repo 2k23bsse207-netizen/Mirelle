@@ -17,6 +17,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Collarbone Layered Lob',
     length: 'Medium',
     styleDirections: ['feminine', 'androgynous'],
+    styleCategories: ['women'],
     summary:
       'Soft internal layering resting just above the collarbone to introduce light airiness around the jaw.',
     whyItWorks:
@@ -30,6 +31,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Curtain Bangs & Long Waves',
     length: 'Long',
     styleDirections: ['feminine'],
+    styleCategories: ['women'],
     summary:
       'Center-parted sweeping fringe blending into relaxed mid-length bends starting below the cheekbone.',
     whyItWorks:
@@ -43,6 +45,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Soft French Chin Bob',
     length: 'Short',
     styleDirections: ['feminine', 'androgynous'],
+    styleCategories: ['women'],
     summary:
       'Jaw-skimming length paired with feathered ends and an airy brow-grazing fringe.',
     whyItWorks:
@@ -56,6 +59,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Long Feathered Layers',
     length: 'Long',
     styleDirections: ['feminine', 'androgynous'],
+    styleCategories: ['women'],
     summary:
       'Elongated movement beginning underneath the chin to create calm vertical lines through the torso.',
     whyItWorks:
@@ -68,6 +72,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Textured Side-Part Crop',
     length: 'Short',
     styleDirections: ['masculine', 'androgynous'],
+    styleCategories: ['men'],
     summary:
       'Tailored short back and sides with subtle directional height brushed diagonally across the front.',
     whyItWorks:
@@ -80,6 +85,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Shoulder-Width S-Wave',
     length: 'Medium',
     styleDirections: ['feminine', 'androgynous'],
+    styleCategories: ['women'],
     summary:
       'Even perimeter resting cleanly on the shoulders with gentle lateral bend around ear level.',
     whyItWorks:
@@ -93,6 +99,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Tapered Swept Pixie',
     length: 'Short',
     styleDirections: ['feminine', 'androgynous'],
+    styleCategories: ['women'],
     summary:
       'Close-cropped nape with elongated top pieces sweeping gently diagonally across the brow.',
     whyItWorks:
@@ -105,6 +112,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Loose Low Chignon',
     length: 'Long',
     styleDirections: ['feminine'],
+    styleCategories: ['women'],
     summary:
       'A softly knotted updo resting at the nape with two slender tendrils flanking the cheekbone.',
     whyItWorks:
@@ -119,6 +127,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'French Crop',
     length: 'Short',
     styleDirections: ['masculine', 'androgynous'],
+    styleCategories: ['men'],
     summary:
       'Clean tapered sides with choppy matte texture on top brushed forward into a soft blunt fringe.',
     whyItWorks:
@@ -131,6 +140,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Classic Tapered Cut',
     length: 'Short',
     styleDirections: ['masculine'],
+    styleCategories: ['men'],
     summary:
       'Scissor-blended sides tapering smoothly toward the nape with modest, natural length on top.',
     whyItWorks:
@@ -143,6 +153,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Sculpted Coily Taper',
     length: 'Short',
     styleDirections: ['masculine', 'feminine', 'androgynous'],
+    styleCategories: ['men', 'women'],
     summary:
       'Defined natural curls or coils sculpted into a balanced rounded silhouette over neatly tapered temples.',
     whyItWorks:
@@ -155,6 +166,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Tailored Quiff',
     length: 'Medium',
     styleDirections: ['masculine', 'androgynous'],
+    styleCategories: ['men'],
     summary:
       'Medium-length brushed-up front lifted away from the forehead with neat, graduated sides.',
     whyItWorks:
@@ -167,6 +179,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Modern Wolf Shag',
     length: 'Medium',
     styleDirections: ['androgynous', 'feminine', 'masculine'],
+    styleCategories: ['men', 'women'],
     summary:
       'Choppy crown layers tapering into feathered cheek-grazing pieces and relaxed shoulder movement.',
     whyItWorks:
@@ -179,6 +192,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Medium Curtain Flow',
     length: 'Medium',
     styleDirections: ['masculine', 'androgynous'],
+    styleCategories: ['men'],
     summary:
       'Relaxed mid-length flow parted softly near the center and tucked lightly back past the ears.',
     whyItWorks:
@@ -191,6 +205,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
     name: 'Butterfly Layered Cut',
     length: 'Long',
     styleDirections: ['feminine'],
+    styleCategories: ['women'],
     summary:
       'Short sculpted face-framing layers sweeping outward beside the cheek over long flowing lengths.',
     whyItWorks:
@@ -207,6 +222,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Structured Rectangular',
     shape: 'rectangular',
     styleDirections: ['masculine', 'androgynous', 'feminine'],
+    styleCategories: ['men', 'women'],
     summary: 'Clean horizontal top rail with slightly wider corners than lens depth.',
     geometryNote: 'Introduces crisp angular contrast against soft, curved facial planes.',
     bestFor: ['round', 'oval', 'oblong'],
@@ -218,6 +234,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Slim Architectural Round',
     shape: 'round',
     styleDirections: ['androgynous', 'feminine', 'masculine'],
+    styleCategories: ['men', 'women'],
     summary: 'Minimalist circular lenses in fine brushed metal or thin translucent acetate.',
     geometryNote: 'Softens defined jaw angles and balances crisp vertical cheekbone edges.',
     bestFor: ['square', 'diamond', 'heart', 'oval'],
@@ -229,6 +246,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Refined Cat-Eye',
     shape: 'cat-eye',
     styleDirections: ['feminine'],
+    styleCategories: ['women'],
     summary: 'Subtle upward lift at the outer brow corner without theatrical exaggeration.',
     geometryNote: 'Draws focus to the upper cheek line and gently lifts narrow foreheads.',
     bestFor: ['diamond', 'square', 'oval', 'heart'],
@@ -240,6 +258,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Weighted Browline',
     shape: 'browline',
     styleDirections: ['masculine', 'androgynous'],
+    styleCategories: ['men'],
     summary: 'Substantial upper rim paired with delicate exposed metal wire below.',
     geometryNote: 'Anchors the brow line visually, adding upper width and shortening taller ratios.',
     bestFor: ['diamond', 'oblong', 'round'],
@@ -251,6 +270,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Tailored Optical Aviator',
     shape: 'aviator',
     styleDirections: ['masculine', 'androgynous', 'feminine'],
+    styleCategories: ['men', 'women'],
     summary: 'Teardrop-leaning soft bottom curve proportioned for everyday optical wear.',
     geometryNote: 'Echoes the natural taper of the cheek while adding warmth near the lower midface.',
     bestFor: ['heart', 'square', 'oblong'],
@@ -262,6 +282,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Muted Geometric',
     shape: 'geometric',
     styleDirections: ['androgynous', 'feminine', 'masculine'],
+    styleCategories: ['men', 'women'],
     summary: 'Faceted hexagonal or octagonal lens edges keeping lines slender and understated.',
     geometryNote: 'Balances rounded and narrow silhouettes alike with quiet architectural tension.',
     bestFor: ['oval', 'round', 'heart', 'diamond'],
@@ -275,6 +296,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Classic Square',
     shape: 'square',
     styleDirections: ['masculine', 'androgynous'],
+    styleCategories: ['men'],
     summary: 'Even-height squared lenses with gently eased outer corners and confident presence.',
     geometryNote: 'Adds crisp structure and breaks up soft rounded cheek contours evenly.',
     bestFor: ['round', 'oval', 'oblong'],
@@ -286,6 +308,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Soft Oval',
     shape: 'oval',
     styleDirections: ['feminine', 'androgynous'],
+    styleCategories: ['women'],
     summary: 'Smooth horizontal ellipse narrower in height than classic round frames.',
     geometryNote: 'Tempers strong cheekbones and crisp jaw angles with understated, gentle curves.',
     bestFor: ['square', 'diamond', 'heart', 'oval'],
@@ -297,6 +320,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Sculpted Butterfly',
     shape: 'butterfly',
     styleDirections: ['feminine'],
+    styleCategories: ['women'],
     summary: 'Softly flaring outer corners tapering gracefully down into slightly deeper lenses.',
     geometryNote: 'Balances narrower chins and prominent jaw angles with expressive upper symmetry.',
     bestFor: ['square', 'heart', 'oval', 'oblong'],
@@ -308,6 +332,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Crystal Clear Acetate',
     shape: 'transparent',
     styleDirections: ['androgynous', 'masculine', 'feminine'],
+    styleCategories: ['men', 'women'],
     summary: 'Translucent champagne or clear panto silhouette with whisper-light visual presence.',
     geometryNote: 'Frames the eyes gently without adding harsh dark contrast across delicate proportions.',
     bestFor: ['heart', 'diamond', 'oval', 'round', 'square'],
@@ -319,6 +344,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Oversized Editorial',
     shape: 'oversized',
     styleDirections: ['feminine', 'androgynous'],
+    styleCategories: ['women'],
     summary: 'Generous lens height and clean architectural corners designed to divide taller midfaces.',
     geometryNote: 'Shortens elongated vertical proportions smoothly while creating a confident focal point.',
     bestFor: ['oblong', 'oval', 'round'],
@@ -330,6 +356,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     name: 'Rimless Minimalist',
     shape: 'minimalist',
     styleDirections: ['androgynous', 'masculine', 'feminine'],
+    styleCategories: ['men', 'women'],
     summary: 'Featherlight drilled-lens titanium mount with virtually invisible outer edges.',
     geometryNote: 'Keeps natural facial geometry primary without competing with delicate brow or jaw lines.',
     bestFor: ['heart', 'diamond', 'oval', 'oblong'],
@@ -342,6 +369,7 @@ export const BEARD_RECOMMENDATIONS: BeardRecommendation[] = [
   {
     id: 'short-boxed-stubble',
     name: 'Short Boxed Stubble',
+    styleCategories: ['men'],
     summary: 'Even 3–5 mm coverage with cleanly shaped cheek edges and crisp neck line.',
     balanceEffect: 'Refines existing jaw symmetry without disguising natural bone structure.',
     bestFor: ['oval', 'square', 'oblong'],
@@ -350,6 +378,7 @@ export const BEARD_RECOMMENDATIONS: BeardRecommendation[] = [
   {
     id: 'angular-tailored-beard',
     name: 'Angular Tailored Beard',
+    styleCategories: ['men'],
     summary: 'Tightly tapered sides transitioning into slightly fuller length along the chin.',
     balanceEffect: 'Adds subtle vertical projection and sharper definition to softer curves.',
     bestFor: ['round', 'oval'],
@@ -358,6 +387,7 @@ export const BEARD_RECOMMENDATIONS: BeardRecommendation[] = [
   {
     id: 'rounded-chin-taper',
     name: 'Rounded Light Beard',
+    styleCategories: ['men'],
     summary: 'Shorter cheek density blending smoothly into a gently curved lower perimeter.',
     balanceEffect: 'Softens sharp corner angles on square jaws without adding heavy bottom bulk.',
     bestFor: ['square', 'diamond'],
@@ -366,6 +396,7 @@ export const BEARD_RECOMMENDATIONS: BeardRecommendation[] = [
   {
     id: 'fuller-lower-jaw',
     name: 'Jawline-Anchoring Full Beard',
+    styleCategories: ['men'],
     summary: 'Even medium density adding quiet visual weight across the chin and lower cheek.',
     balanceEffect: 'Balances wider upper foreheads and narrow chins on heart and diamond shapes.',
     bestFor: ['heart', 'diamond'],
@@ -374,6 +405,7 @@ export const BEARD_RECOMMENDATIONS: BeardRecommendation[] = [
   {
     id: 'side-balanced-trim',
     name: 'Uniform Short Full Beard',
+    styleCategories: ['men'],
     summary: 'Balanced 6–8 mm length kept tighter at the chin tip and natural along the sides.',
     balanceEffect: 'Prevents extra vertical elongation on oblong profiles while framing the jaw.',
     bestFor: ['oblong', 'oval'],

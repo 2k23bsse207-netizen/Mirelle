@@ -1,6 +1,7 @@
 'use client';
 
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { StyleCategoryFilter } from '@/components/StyleCategoryFilter';
 import {
   DEFAULT_STYLING_PREFERENCES,
   type BeardPreference,
@@ -8,7 +9,7 @@ import {
   type HairLengthPreference,
   type HairTexturePreference,
   type MaintenancePreference,
-  type StyleDirection,
+  type StyleCategory,
   type StylingPreferences,
 } from '@/types/styling';
 
@@ -24,17 +25,12 @@ interface StylingPreferencesBarProps {
   preferences: StylingPreferences;
   onChange: <K extends keyof StylingPreferences>(key: K, value: StylingPreferences[K]) => void;
   onReset: () => void;
+  styleCategory?: StyleCategory;
+  onStyleCategoryChange?: (category: StyleCategory) => void;
   groups?: VisibleGroup[];
   heading?: string;
   compact?: boolean;
 }
-
-const DIRECTION_OPTIONS: Array<{ value: StyleDirection; label: string }> = [
-  { value: 'all', label: 'All Styles' },
-  { value: 'masculine', label: 'Masculine' },
-  { value: 'feminine', label: 'Feminine' },
-  { value: 'androgynous', label: 'Androgynous' },
-];
 
 const LENGTH_OPTIONS: Array<{ value: HairLengthPreference; label: string }> = [
   { value: 'any', label: 'Any' },
@@ -121,6 +117,8 @@ export function StylingPreferencesBar({
   preferences,
   onChange,
   onReset,
+  styleCategory = 'all',
+  onStyleCategoryChange,
   groups = [
     'styleDirection',
     'hairLength',
@@ -133,12 +131,17 @@ export function StylingPreferencesBar({
   compact = false,
 }: StylingPreferencesBarProps) {
   const hasCustom =
-    preferences.styleDirection !== DEFAULT_STYLING_PREFERENCES.styleDirection ||
+    styleCategory !== 'all' ||
     preferences.hairLength !== DEFAULT_STYLING_PREFERENCES.hairLength ||
     preferences.hairTexture !== DEFAULT_STYLING_PREFERENCES.hairTexture ||
     preferences.maintenance !== DEFAULT_STYLING_PREFERENCES.maintenance ||
     preferences.desiredAppearance !== DEFAULT_STYLING_PREFERENCES.desiredAppearance ||
     preferences.beardPreference !== DEFAULT_STYLING_PREFERENCES.beardPreference;
+
+  const handleReset = () => {
+    onStyleCategoryChange?.('all');
+    onReset();
+  };
 
   return (
     <section
@@ -156,7 +159,7 @@ export function StylingPreferencesBar({
         {hasCustom && (
           <button
             type="button"
-            onClick={onReset}
+            onClick={handleReset}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--background)] text-[12px] font-medium text-[var(--accent-deep)] hover:text-[var(--text)] hover:bg-[var(--surface-strong)] transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
@@ -170,14 +173,21 @@ export function StylingPreferencesBar({
           groups.length >= 4 ? 'lg:grid-cols-3' : groups.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
         } gap-5`}
       >
-        {groups.includes('styleDirection') && (
-          <PillGroup
-            label="Style direction"
-            value={preferences.styleDirection}
-            options={DIRECTION_OPTIONS}
-            onSelect={(v) => onChange('styleDirection', v)}
-            note="Optional ranking cue — never inferred from your photo or used to hide styles."
-          />
+        {groups.includes('styleDirection') && onStyleCategoryChange && (
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
+              Style category
+            </p>
+            <StyleCategoryFilter
+              value={styleCategory}
+              onChange={onStyleCategoryChange}
+              ariaLabel="Style category filter"
+              compact
+            />
+            <p className="text-[11.5px] leading-snug text-[var(--text-muted)]">
+              Optional filter — never inferred from your photo.
+            </p>
+          </div>
         )}
         {groups.includes('hairLength') && (
           <PillGroup

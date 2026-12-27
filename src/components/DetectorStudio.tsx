@@ -1163,14 +1163,14 @@ export function DetectorStudio() {
           }
         : guidance.status === 'adjusting'
           ? {
-              dot: 'bg-[var(--accent)]',
-              pill: 'bg-[var(--text)]/85 text-[var(--background)] border border-[var(--accent)]/35',
+              dot: 'bg-[var(--photo-overlay-accent)]',
+              pill: 'bg-[var(--photo-scrim)] text-[var(--photo-overlay-ink)] border border-[var(--photo-overlay-accent)]/40',
               oval: 'border-[var(--accent)]/85',
             }
           : {
               dot: 'bg-[var(--text-muted)]',
-              pill: 'bg-[var(--text)]/80 text-[var(--background)]/90 border border-[var(--background)]/15',
-              oval: 'border-[var(--background)]/45',
+              pill: 'bg-[var(--photo-scrim)] text-[var(--photo-overlay-ink)]/92 border border-[var(--photo-overlay-ink)]/18',
+              oval: 'border-[var(--photo-overlay-ink)]/50',
             };
 
   const liveStatusLabel = !guidanceModelReady
@@ -1228,7 +1228,7 @@ export function DetectorStudio() {
       {/* Calm studio header */}
       <section className="relative overflow-hidden bg-[var(--surface)]">
         <SectionBackdrop variant="banner" />
-        <div className="relative z-10 mx-auto max-w-[1280px] px-6 lg:px-10 py-9 lg:py-12">
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10 py-9 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
             <div className="lg:col-span-8 space-y-3">
               <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
@@ -1249,7 +1249,7 @@ export function DetectorStudio() {
       </section>
 
       {/* Main studio workspace */}
-      <section className="mx-auto max-w-[1280px] px-6 lg:px-10 py-8 lg:py-12 space-y-8">
+      <section className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10 py-8 lg:py-12 space-y-8">
         {/* Stage indicator + Stage 1 method switcher */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-[var(--border)]">
           <ol className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]" aria-label="Studio steps">
@@ -1426,18 +1426,18 @@ export function DetectorStudio() {
                 <div
                   role="status"
                   aria-live="polite"
-                  className="p-7 sm:p-8 rounded-[24px] bg-[var(--text)] text-[var(--background)] space-y-6"
+                  className="p-7 sm:p-8 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] space-y-6"
                 >
                   <div className="flex items-start gap-3.5">
-                    <Loader2 className="w-5 h-5 text-[var(--accent)] animate-spin shrink-0 mt-1" />
+                    <Loader2 className="w-5 h-5 text-[var(--accent-deep)] animate-spin shrink-0 mt-1" />
                     <div className="space-y-1.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                         Analyzing on-device
                       </p>
-                      <h2 className="font-serif text-[26px] leading-tight">
+                      <h2 className="font-serif text-[26px] leading-tight text-[var(--text)]">
                         {STAGE_COPY[analysisStage].title}
                       </h2>
-                      <p className="text-[13.5px] text-[var(--background)]/75 leading-relaxed">
+                      <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
                         {STAGE_COPY[analysisStage].detail}
                       </p>
                     </div>
@@ -1454,13 +1454,13 @@ export function DetectorStudio() {
                               completed
                                 ? 'bg-[var(--accent)]'
                                 : current
-                                  ? 'bg-[var(--background)]'
-                                  : 'bg-[var(--background)]/18'
+                                  ? 'bg-[var(--text)]'
+                                  : 'bg-[var(--border-strong)]'
                             }`}
                           />
                           <span
                             className={`block truncate ${
-                              completed || current ? 'text-[var(--background)]' : 'text-[var(--background)]/45'
+                              completed || current ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'
                             }`}
                           >
                             {step.label}
@@ -1473,15 +1473,15 @@ export function DetectorStudio() {
               ) : analysisError ? (
                 <div
                   role="alert"
-                  className="p-7 sm:p-8 rounded-[24px] bg-[var(--text)] text-[var(--background)] space-y-5"
+                  className="p-7 sm:p-8 rounded-[24px] border border-[var(--accent)]/40 bg-[var(--surface)] text-[var(--text)] space-y-5"
                 >
                   <div className="flex items-start gap-3.5">
-                    <AlertCircle className="w-5 h-5 text-[var(--accent)] shrink-0 mt-1" />
+                    <AlertCircle className="w-5 h-5 text-[var(--accent-deep)] shrink-0 mt-1" />
                     <div className="space-y-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                         Needs another photo
                       </p>
-                      <h2 className="font-serif text-[28px] leading-snug text-[var(--background)]">
+                      <h2 className="font-serif text-[28px] leading-snug text-[var(--text)]">
                         {analysisError.code === 'multiple_faces'
                           ? 'Multiple faces detected'
                           : analysisError.code === 'no_face'
@@ -1496,7 +1496,7 @@ export function DetectorStudio() {
                                     ? 'Face span is too small'
                                     : 'Analysis needs another try'}
                       </h2>
-                      <p className="text-[14px] leading-relaxed text-[var(--background)]/78">
+                      <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
                         {analysisError.message}
                       </p>
                     </div>
@@ -1507,7 +1507,7 @@ export function DetectorStudio() {
                       <button
                         type="button"
                         onClick={() => void runAnalysis(uploadedPhoto)}
-                        className="btn-on-dark px-6 py-3 text-[13.5px] cursor-pointer whitespace-nowrap"
+                        className="btn-primary px-6 py-3 text-[13.5px] cursor-pointer whitespace-nowrap"
                       >
                         Retry Analysis
                       </button>
@@ -1515,7 +1515,7 @@ export function DetectorStudio() {
                       <button
                         type="button"
                         onClick={handleRetake}
-                        className="btn-on-dark px-6 py-3 text-[13.5px] cursor-pointer whitespace-nowrap"
+                        className="btn-primary px-6 py-3 text-[13.5px] cursor-pointer whitespace-nowrap"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         {uploadedPhoto.source === 'camera' ? 'Retake' : 'Replace Photo'}
@@ -1524,7 +1524,7 @@ export function DetectorStudio() {
                     <button
                       type="button"
                       onClick={handleChooseAnotherImage}
-                      className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full text-[13px] font-medium text-[var(--background)] bg-[var(--background)]/10 hover:bg-[var(--background)]/18 transition-colors cursor-pointer whitespace-nowrap"
+                      className="btn-secondary inline-flex items-center gap-1.5 px-4 py-3 text-[13px] cursor-pointer whitespace-nowrap"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       Upload another
@@ -1532,7 +1532,7 @@ export function DetectorStudio() {
                     <button
                       type="button"
                       onClick={handleRemove}
-                      className="inline-flex items-center gap-1.5 px-3 py-3 rounded-full text-[13px] text-[var(--background)]/70 hover:text-[var(--background)] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-3 rounded-full text-[13px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       Remove
@@ -1540,20 +1540,20 @@ export function DetectorStudio() {
                   </div>
                 </div>
               ) : analysis ? (
-                <div className="p-7 sm:p-8 rounded-[24px] bg-[var(--text)] text-[var(--background)] space-y-6">
+                <div className="p-7 sm:p-8 rounded-[24px] border border-[var(--accent)]/40 bg-[var(--surface)] text-[var(--text)] space-y-6">
                   <div className="space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
                       {primaryProfile ? 'Analysis Complete' : 'Insufficient reliable measurements'}
                     </p>
-                    <h2 className="font-serif text-[34px] leading-none text-[var(--background)]">
+                    <h2 className="font-serif text-[34px] leading-none text-[var(--text)]">
                       {primaryProfile ? primaryProfile.name : 'No definitive shape assigned'}
                       {secondaryProfile && (
-                        <span className="italic text-[var(--accent)] font-normal text-[22px] block mt-1.5">
+                        <span className="italic text-[var(--accent-deep)] font-normal text-[22px] block mt-1.5">
                           with {secondaryProfile.name} nuance
                         </span>
                       )}
                     </h2>
-                    <p className="text-[13px] text-[var(--accent)]">
+                    <p className="text-[13px] text-[var(--accent-deep)]">
                       {primaryProfile
                         ? `${
                             analysis.confidenceLevel === 'high'
@@ -1566,40 +1566,40 @@ export function DetectorStudio() {
                     </p>
                   </div>
 
-                  <p className="text-[14px] leading-relaxed text-[var(--background)]/80">
+                  <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
                     {analysis.summary}
                   </p>
 
                   <dl className="grid grid-cols-2 gap-3 pt-1">
-                    <div className="rounded-xl bg-[var(--background)]/8 p-3.5">
-                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--background)]/60">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
                         Height ÷ Width
                       </dt>
-                      <dd className="text-[20px] font-serif text-[var(--background)] tabular-nums mt-0.5">
+                      <dd className="text-[20px] font-serif text-[var(--text)] tabular-nums mt-0.5">
                         {analysis.measurements.faceHeightToWidthRatio}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-[var(--background)]/8 p-3.5">
-                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--background)]/60">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
                         Forehead ÷ Cheek
                       </dt>
-                      <dd className="text-[20px] font-serif text-[var(--background)] tabular-nums mt-0.5">
+                      <dd className="text-[20px] font-serif text-[var(--text)] tabular-nums mt-0.5">
                         {analysis.measurements.foreheadToCheekboneRatio}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-[var(--background)]/8 p-3.5">
-                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--background)]/60">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
                         Jaw ÷ Cheek
                       </dt>
-                      <dd className="text-[20px] font-serif text-[var(--background)] tabular-nums mt-0.5">
+                      <dd className="text-[20px] font-serif text-[var(--text)] tabular-nums mt-0.5">
                         {analysis.measurements.jawToCheekboneRatio}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-[var(--background)]/8 p-3.5">
-                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--background)]/60">
+                    <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
                         Thirds (U/M/L)
                       </dt>
-                      <dd className="text-[15px] font-medium text-[var(--background)] tabular-nums mt-1.5">
+                      <dd className="text-[15px] font-medium text-[var(--text)] tabular-nums mt-1.5">
                         {Math.round(analysis.measurements.verticalThirds.upper)}/
                         {Math.round(analysis.measurements.verticalThirds.middle)}/
                         {Math.round(analysis.measurements.verticalThirds.lower)}
@@ -1611,19 +1611,19 @@ export function DetectorStudio() {
                     (analysis.reliability?.unreliableMeasurements.length ?? 0) > 0) && (
                     <div
                       role="status"
-                      className="rounded-xl bg-[var(--accent)]/15 p-4 space-y-2 text-[12.5px] text-[var(--accent)]"
+                      className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/35 p-4 space-y-2 text-[12.5px] text-[var(--text)]"
                     >
                       {analysis.warnings.map((warning) => (
                         <p key={warning} className="flex items-start gap-2">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent)]" />
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--accent-deep)]" />
                           <span>{warning}</span>
                         </p>
                       ))}
                       {analysis.reliability &&
                         analysis.reliability.unreliableMeasurements.length > 0 && (
-                          <p className="pt-0.5 text-[var(--accent)]/90">
+                          <p className="pt-0.5 text-[var(--text-secondary)]">
                             Reduced reliability on:{' '}
-                            <span className="font-semibold text-[var(--background)]">
+                            <span className="font-semibold text-[var(--text)]">
                               {analysis.reliability.unreliableMeasurements
                                 .map((item) => item.label)
                                 .join(' · ')}
@@ -1636,7 +1636,7 @@ export function DetectorStudio() {
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <Link
                       href="/results"
-                      className="group btn-on-dark px-6 py-3 text-[13.5px] whitespace-nowrap"
+                      className="group btn-primary px-6 py-3 text-[13.5px] whitespace-nowrap"
                     >
                       View Full Results
                       <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -1644,7 +1644,7 @@ export function DetectorStudio() {
                     <button
                       type="button"
                       onClick={handleRetake}
-                      className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full text-[13px] font-medium text-[var(--background)] bg-[var(--background)]/10 hover:bg-[var(--background)]/18 transition-colors cursor-pointer whitespace-nowrap"
+                      className="btn-secondary inline-flex items-center gap-1.5 px-4 py-3 text-[13px] cursor-pointer whitespace-nowrap"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       {uploadedPhoto.source === 'camera' ? 'Retake' : 'Replace Photo'}
@@ -1653,10 +1653,10 @@ export function DetectorStudio() {
                 </div>
               ) : (
                 /* Photo Ready review state — clear status + single obvious primary action */
-                <div className="p-7 sm:p-8 rounded-[24px] bg-[var(--surface)] space-y-6">
+                <div className="p-7 sm:p-8 rounded-[24px] border border-[var(--border)] bg-[var(--surface)] space-y-6">
                   <div className="space-y-2.5">
                     <p className="inline-flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
-                      <span className="w-4 h-4 rounded-full bg-[var(--text)] text-[var(--accent)] inline-flex items-center justify-center">
+                      <span className="w-4 h-4 rounded-full bg-[var(--accent)] text-[var(--cta-fg)] inline-flex items-center justify-center">
                         <Check className="w-2.5 h-2.5" strokeWidth={2.6} />
                       </span>
                       Photo Ready
@@ -1745,7 +1745,7 @@ export function DetectorStudio() {
               }`}
             >
               <ViewportBrackets
-                color={isDragging ? 'var(--accent)' : 'rgba(185, 154, 114, 0.45)'}
+                color={isDragging ? 'var(--accent)' : 'rgba(198, 167, 131, 0.45)'}
                 size={20}
               />
 
@@ -1827,13 +1827,13 @@ export function DetectorStudio() {
           /* STAGE 2B — Live camera workspace */
           <div className="space-y-6">
             {!cameraActive ? (
-              <div className="relative rounded-[26px] bg-[var(--text)] text-[var(--background)] px-8 py-16 lg:py-20 min-h-[420px] flex flex-col items-center justify-center text-center overflow-hidden">
-                <ViewportBrackets color="rgba(185, 154, 114, 0.45)" size={20} />
+              <div className="relative rounded-[26px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] px-8 py-16 lg:py-20 min-h-[420px] flex flex-col items-center justify-center text-center overflow-hidden">
+                <ViewportBrackets color="rgba(198, 167, 131, 0.45)" size={20} />
                 <ContourProfileMark stroke="var(--accent)" className="w-24 h-30 mb-6" />
-                <h2 className="font-serif text-[32px] leading-tight text-[var(--background)] mb-2">
+                <h2 className="font-serif text-[32px] leading-tight text-[var(--text)] mb-2">
                   Live camera studio
                 </h2>
-                <p className="text-[14.5px] leading-relaxed text-[var(--background)]/76 max-w-md mb-7">
+                <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)] max-w-md mb-7">
                   {!cameraSupported
                     ? 'Live camera access is unavailable in this browser or window. Switch to Upload a Photo to continue.'
                     : cameraPermissionState === 'denied'
@@ -1844,7 +1844,7 @@ export function DetectorStudio() {
                   type="button"
                   onClick={() => void startCamera({ nextFacing: 'user' })}
                   disabled={!cameraSupported || cameraStarting}
-                  className="btn-on-dark px-8 py-3.5 text-[14px] cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                  className="btn-primary px-8 py-3.5 text-[14px] cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   {cameraStarting ? (
                     <>
@@ -1864,7 +1864,7 @@ export function DetectorStudio() {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
                 {/* Main camera preview (visual priority) */}
-                <div className="lg:col-span-7 xl:col-span-8 rounded-[26px] bg-[var(--text)] text-[var(--background)] overflow-hidden">
+                <div className="lg:col-span-7 xl:col-span-8 rounded-[26px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] overflow-hidden">
                   <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-[var(--surface)] overflow-hidden">
                     <video
                       ref={videoRef}
@@ -1875,7 +1875,7 @@ export function DetectorStudio() {
                         facingMode === 'user' ? 'scale-x-[-1]' : ''
                       }`}
                     />
-                    <ViewportBrackets color="rgba(185, 154, 114, 0.55)" size={20} />
+                    <ViewportBrackets color="rgba(198, 167, 131, 0.55)" size={20} />
 
                     {shutterFlash && (
                       <div
@@ -1899,7 +1899,7 @@ export function DetectorStudio() {
                         <button
                           type="button"
                           onClick={handleSwitchCamera}
-                          className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--text)]/80 text-[var(--background)] text-[12px] font-medium hover:bg-[var(--text)] transition-colors cursor-pointer"
+                          className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--photo-scrim)] text-[var(--photo-overlay-ink)] text-[12px] font-medium hover:opacity-90 transition-opacity cursor-pointer"
                           aria-label="Switch camera"
                         >
                           <SwitchCamera className="w-3.5 h-3.5" />
@@ -1911,7 +1911,7 @@ export function DetectorStudio() {
                     {/* Framing oval with bronze progress ring */}
                     <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
                       <div
-                        className={`relative w-[56%] sm:w-[44%] max-w-[250px] aspect-[3/4] rounded-[50%] border-2 transition-colors duration-300 ${statusTone.oval} shadow-[0_0_0_9999px_rgba(24,25,23,0.44)]`}
+                        className={`relative w-[56%] sm:w-[44%] max-w-[250px] aspect-[3/4] rounded-[50%] border-2 transition-colors duration-300 ${statusTone.oval} shadow-[0_0_0_9999px_rgba(8,8,8,0.52)]`}
                       >
                         <svg
                           viewBox="0 0 200 266"
@@ -1922,7 +1922,7 @@ export function DetectorStudio() {
                           <path
                             d="M 100 3 A 97 130 0 1 1 99.99 3 Z"
                             fill="none"
-                            stroke="rgba(228, 207, 175, 0.18)"
+                            stroke="rgba(198, 167, 131, 0.2)"
                             strokeWidth="3"
                           />
                           {ringProgress > 0 && (
@@ -1951,7 +1951,7 @@ export function DetectorStudio() {
                           >
                             <span
                               key={countdownValue}
-                              className="w-20 h-20 rounded-full bg-[var(--text)]/78 border border-[var(--accent)]/70 flex items-center justify-center font-serif text-[46px] leading-none text-[var(--background)] tabular-nums animate-countdown-tick"
+                              className="w-20 h-20 rounded-full bg-[var(--photo-scrim)] border border-[var(--photo-overlay-accent)]/75 flex items-center justify-center font-serif text-[46px] leading-none text-[var(--photo-overlay-ink)] tabular-nums animate-countdown-tick"
                             >
                               {countdownValue}
                             </span>
@@ -1965,7 +1965,7 @@ export function DetectorStudio() {
                       <p
                         role="status"
                         aria-live="polite"
-                        className="px-4 py-2 rounded-full bg-[var(--text)]/85 text-[var(--background)] text-[13px] font-medium text-center max-w-[92%]"
+                        className="px-4 py-2 rounded-full bg-[var(--photo-scrim)] text-[var(--photo-overlay-ink)] text-[13px] font-medium text-center max-w-[92%]"
                       >
                         {liveInstructionMessage}
                       </p>
@@ -1973,22 +1973,22 @@ export function DetectorStudio() {
                   </div>
 
                   {/* Calm camera controls toolbar — single primary action */}
-                  <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 bg-[var(--text)]">
+                  <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 bg-[var(--surface)] border-t border-[var(--border)]">
                     <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={handleToggleAutoCapture}
                         role="switch"
                         aria-checked={autoCaptureEnabled}
-                        className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap border ${
                           autoCaptureEnabled
-                            ? 'bg-[var(--accent)]/24 text-[var(--accent)]'
-                            : 'bg-[var(--background)]/10 text-[var(--background)]/72 hover:text-[var(--background)]'
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent-deep)]'
+                            : 'bg-[var(--background)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                         }`}
                       >
                         <span
                           className={`w-2 h-2 rounded-full transition-colors ${
-                            autoCaptureEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--background)]/40'
+                            autoCaptureEnabled ? 'bg-[var(--accent-deep)]' : 'bg-[var(--text-muted)]'
                           }`}
                         />
                         Auto-capture {autoCaptureEnabled ? 'on' : 'off'}
@@ -1997,7 +1997,7 @@ export function DetectorStudio() {
                       <button
                         type="button"
                         onClick={stopCamera}
-                        className="min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] text-[var(--background)]/75 hover:text-[var(--background)] hover:bg-[var(--background)]/10 transition-colors cursor-pointer whitespace-nowrap"
+                        className="min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-strong)] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         Stop camera
                       </button>
@@ -2008,7 +2008,7 @@ export function DetectorStudio() {
                         type="button"
                         onClick={() => captureSnapshot(false)}
                         disabled={isProcessing || !guidanceModelReady}
-                        className="btn-on-dark px-6 py-2.5 text-[13.5px] cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                        className="btn-primary px-6 py-2.5 text-[13.5px] cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                       >
                         {isProcessing ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -2022,7 +2022,7 @@ export function DetectorStudio() {
                         type="button"
                         onClick={() => captureSnapshot(true)}
                         disabled={isProcessing}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium text-[var(--background)] bg-[var(--background)]/14 hover:bg-[var(--background)]/22 transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium text-[var(--text)] bg-[var(--background)] border border-[var(--border)] hover:bg-[var(--surface-strong)] transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                       >
                         <Camera className="w-4 h-4" />
                         Capture Manually
@@ -2166,11 +2166,11 @@ export function DetectorStudio() {
                     aria-hidden="true"
                     className="animate-scan-hairline absolute inset-x-6 top-5 h-px bg-[var(--accent)] shadow-[0_0_16px_var(--accent)]"
                   />
-                  <div className="absolute inset-x-5 bottom-5 flex items-center justify-between gap-3 text-[11px] font-medium text-[#FAF9F6]">
-                    <span className="truncate rounded-full bg-[rgba(8,8,8,0.55)] px-3 py-1.5 backdrop-blur-sm">
+                  <div className="absolute inset-x-5 bottom-5 flex items-center justify-between gap-3 text-[11px] font-medium text-[var(--photo-overlay-ink)]">
+                    <span className="truncate rounded-full bg-[var(--photo-scrim)] px-3 py-1.5 backdrop-blur-sm">
                       {uploadedPhoto.fileName}
                     </span>
-                    <span className="shrink-0 rounded-full bg-[rgba(8,8,8,0.55)] px-3 py-1.5 tabular-nums backdrop-blur-sm">
+                    <span className="shrink-0 rounded-full bg-[var(--photo-scrim)] px-3 py-1.5 tabular-nums backdrop-blur-sm">
                       {uploadedPhoto.width} × {uploadedPhoto.height}
                     </span>
                   </div>

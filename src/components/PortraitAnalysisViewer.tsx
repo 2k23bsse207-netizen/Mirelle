@@ -115,7 +115,7 @@ export function PortraitAnalysisViewer({
   return (
     <div className="space-y-4">
       <div className="relative rounded-[28px] bg-[var(--surface)] p-4 sm:p-6 flex items-center justify-center">
-        <ViewportBrackets color="rgba(185, 154, 114, 0.55)" size={18} />
+        <ViewportBrackets color="rgba(198, 167, 131, 0.55)" size={18} />
 
         {/* Tightly fitted aspect container ensures SVG coordinates stay pixel-locked to the rendered image at every breakpoint */}
         <div

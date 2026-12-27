@@ -3,7 +3,9 @@
 import { AlertTriangle, ArrowRight, CheckCircle2, Info, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { CatalogPhoto } from '@/components/CatalogPhoto';
 import { Disclosure } from '@/components/Disclosure';
+import { getCatalogMedia } from '@/data/catalogMedia';
 import {
   BeardStageVisual,
   EyewearStageVisual,
@@ -15,11 +17,12 @@ import {
   EYEWEAR_ATTRIBUTES,
   HAIRSTYLE_ATTRIBUTES,
 } from '@/data/recommendations';
-import type {
-  BeardRecommendation,
-  EyewearRecommendation,
-  HairstyleRecommendation,
-  ScoredRecommendation,
+import {
+  formatStyleCategoryLabel,
+  type BeardRecommendation,
+  type EyewearRecommendation,
+  type HairstyleRecommendation,
+  type ScoredRecommendation,
 } from '@/types/styling';
 
 export type AnyScoredRecommendation =
@@ -71,13 +74,13 @@ export function RecommendationDetailDrawer({
         type="button"
         aria-label="Close recommendation details"
         onClick={onClose}
-        className="absolute inset-0 bg-[var(--text)]/45 backdrop-blur-[2px] cursor-pointer"
+        className="absolute inset-0 bg-[var(--photo-scrim)] backdrop-blur-[2px] cursor-pointer"
       />
 
       {/* Panel */}
       <div className="relative z-10 w-full max-w-[540px] h-full bg-[var(--background)] text-[var(--text)] shadow-2xl overflow-y-auto flex flex-col">
         {/* Sticky header */}
-        <div className="sticky top-0 z-20 bg-[var(--background)]/95 backdrop-blur-sm border-b border-[var(--surface-strong)] px-6 py-4 flex items-center justify-between gap-4">
+        <div className="sticky top-0 z-20 bg-[var(--background)]/95 backdrop-blur-sm border-b border-[var(--surface-strong)] px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
               {recommendation.category === 'hairstyle'
@@ -88,7 +91,7 @@ export function RecommendationDetailDrawer({
             </p>
             <h2
               id="rec-drawer-title"
-              className="font-serif text-[26px] leading-tight text-[var(--text)] truncate"
+              className="font-serif text-[23px] sm:text-[26px] leading-tight text-[var(--text)] truncate"
             >
               {title}
             </h2>
@@ -98,51 +101,71 @@ export function RecommendationDetailDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close details"
-            className="w-10 h-10 shrink-0 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-strong)] flex items-center justify-center text-[var(--text)] transition-colors cursor-pointer"
+            className="w-11 h-11 shrink-0 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-strong)] flex items-center justify-center text-[var(--text)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-6 flex-1">
-          {/* Visual stage */}
-          {recommendation.category === 'hairstyle' && (
-            <div className="max-w-[320px] mx-auto">
-              <HairstyleSilhouetteVisual styleId={recommendation.item.id} active />
-            </div>
-          )}
-          {recommendation.category === 'eyewear' && (
-            <EyewearStageVisual
-              shape={(recommendation.item as EyewearRecommendation).shape}
-              label={recommendation.item.name}
-            />
-          )}
-          {recommendation.category === 'beard' && (
-            <BeardStageVisual
-              beardId={recommendation.item.id}
-              label={recommendation.item.name}
-            />
-          )}
+        <div className="p-4 sm:p-6 space-y-6 flex-1">
+          {/* Photographic visual stage */}
+          {(() => {
+            const media = getCatalogMedia(recommendation.category, recommendation.item.id);
+            if (media) {
+              return (
+                <CatalogPhoto
+                  media={media}
+                  priority
+                  className={`w-full rounded-[20px] border border-[var(--border)] ${
+                    recommendation.category === 'hairstyle'
+                      ? 'aspect-[4/3.6] max-w-[380px] mx-auto'
+                      : 'aspect-[4/3]'
+                  }`}
+                />
+              );
+            }
+            if (recommendation.category === 'hairstyle') {
+              return (
+                <div className="max-w-[320px] mx-auto">
+                  <HairstyleSilhouetteVisual styleId={recommendation.item.id} active />
+                </div>
+              );
+            }
+            if (recommendation.category === 'eyewear') {
+              return (
+                <EyewearStageVisual
+                  shape={(recommendation.item as EyewearRecommendation).shape}
+                  label={recommendation.item.name}
+                />
+              );
+            }
+            return (
+              <BeardStageVisual
+                beardId={recommendation.item.id}
+                label={recommendation.item.name}
+              />
+            );
+          })()}
 
           {/* Compatibility readout */}
-          <div className="rounded-2xl bg-[var(--text)] text-[var(--background)] p-5 flex items-center justify-between gap-4">
+          <div className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--surface)] text-[var(--text)] p-5 flex items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-[12px] font-medium text-[var(--accent)]">
+              <p className="text-[12px] font-medium text-[var(--accent-deep)]">
                 {hasRealAnalysis ? 'Heuristic Fit Guide' : 'Reference Preview'}
               </p>
-              <p className="font-serif text-[24px] leading-none">
+              <p className="font-serif text-[24px] leading-none text-[var(--text)]">
                 {recommendation.matchTier}
               </p>
-              <p className="text-[11.5px] text-[var(--background)]/70">
+              <p className="text-[11.5px] text-[var(--text-muted)]">
                 Rule-based proportion guide — not a probability or physical-fit guarantee.
               </p>
             </div>
             <div className="text-right shrink-0">
-              <p className="font-serif text-[40px] leading-none text-[var(--accent)] tabular-nums">
+              <p className="font-serif text-[40px] leading-none text-[var(--accent-deep)] tabular-nums">
                 {hasRealAnalysis ? recommendation.compatibilityScore : '—'}
               </p>
-              <p className="text-[11px] text-[var(--background)]/62 mt-1">
+              <p className="text-[11px] text-[var(--text-muted)] mt-1">
                 {hasRealAnalysis ? 'out of 100' : 'no photo yet'}
               </p>
             </div>
@@ -240,9 +263,9 @@ export function RecommendationDetailDrawer({
                         </p>
                       </div>
                       <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1 sm:col-span-2">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Style Directions</p>
-                        <p className="text-[var(--text)] leading-relaxed capitalize">
-                          {hairItem.styleDirections.join(' · ')}
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Style Category</p>
+                        <p className="text-[var(--text)] leading-relaxed">
+                          {formatStyleCategoryLabel(hairItem.styleCategories)}
                         </p>
                       </div>
                     </div>
@@ -279,11 +302,11 @@ export function RecommendationDetailDrawer({
                         <p className="text-[var(--text)] leading-relaxed">{attrs.fit.visualWeight}</p>
                       </div>
                       <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1 sm:col-span-2">
-                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Best Proportions &amp; Directions</p>
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--accent-deep)] font-semibold">Best Proportions &amp; Category</p>
                         <p className="text-[var(--text)] leading-relaxed">
                           {attrs.fit.bestProportions}{' '}
-                          <span className="text-[var(--accent-deep)] capitalize">
-                            ({frameItem.styleDirections.join(' · ')})
+                          <span className="text-[var(--accent-deep)]">
+                            ({formatStyleCategoryLabel(frameItem.styleCategories)})
                           </span>
                         </p>
                       </div>
@@ -349,11 +372,11 @@ export function RecommendationDetailDrawer({
           </div>
 
           {/* Footer actions */}
-          <div className="pt-2 flex flex-wrap gap-3">
+          <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap gap-3">
             <Link
               href={`/try-on?category=${recommendation.category}&style=${recommendation.item.id}`}
               onClick={onClose}
-              className="group btn-primary px-6 py-3 text-[13.5px] whitespace-nowrap"
+              className="group btn-primary min-h-[46px] justify-center px-6 py-3 text-[13.5px] whitespace-nowrap"
             >
               <Sparkles className="w-4 h-4" />
               Preview in Try-On Studio
@@ -368,7 +391,7 @@ export function RecommendationDetailDrawer({
                     : '/glasses?tab=beards'
               }
               onClick={onClose}
-              className="btn-secondary px-5 py-3 text-[13.5px] whitespace-nowrap"
+              className="btn-secondary min-h-[46px] justify-center px-5 py-3 text-[13.5px] whitespace-nowrap"
             >
               Open{' '}
               {recommendation.category === 'hairstyle'
@@ -382,7 +405,7 @@ export function RecommendationDetailDrawer({
               <Link
                 href="/detector"
                 onClick={onClose}
-                className="btn-secondary px-5 py-3 text-[13.5px] whitespace-nowrap"
+                className="btn-secondary min-h-[46px] justify-center px-5 py-3 text-[13.5px] whitespace-nowrap"
               >
                 Analyze a photo
               </Link>

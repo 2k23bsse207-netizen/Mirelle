@@ -54,24 +54,24 @@ export function Disclosure({
 
   const containerClasses =
     variant === "dark"
-      ? "border border-[var(--border)] bg-[var(--surface)]/60 text-[var(--background)]"
+      ? "border border-[var(--background)]/15 bg-[var(--background)]/8 text-[var(--background)]"
       : variant === "subtle"
         ? "border border-[var(--border)] bg-[var(--surface)]/65 text-[var(--text)]"
         : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]";
 
   const hoverClasses =
     variant === "dark"
-      ? "hover:bg-[var(--text)]"
+      ? "hover:bg-[var(--background)]/14"
       : "hover:bg-[var(--surface-soft)]";
 
   const subtitleClasses =
-    variant === "dark" ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]";
+    variant === "dark" ? "text-[var(--background)]/72" : "text-[var(--text-muted)]";
 
   const metaClasses =
     variant === "dark" ? "text-[var(--accent)]" : "text-[var(--accent-deep)]";
 
   const borderTopClasses =
-    variant === "dark" ? "border-[var(--border)]" : "border-[var(--surface-strong)]";
+    variant === "dark" ? "border-[var(--background)]/14" : "border-[var(--surface-strong)]";
 
   const chevronClasses =
     variant === "dark" ? "text-[var(--accent)]" : "text-[var(--accent-deep)]";

@@ -50,10 +50,10 @@ export default function HomePage() {
       {/* 2. How It Works — 3-step horizontal flow with corner numbered badges & arrows */}
       <section
         aria-label="How it works"
-        className="relative overflow-hidden bg-[var(--background)] py-16 lg:py-22"
+        className="relative overflow-hidden bg-[var(--background)] py-14 sm:py-16 lg:py-22"
       >
         <SectionBackdrop variant="steps" />
-        <div className="relative z-10 mx-auto max-w-[1280px] px-5 md:px-8 lg:px-10">
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 md:px-8 lg:px-10">
           <ScrollReveal>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 lg:mb-12">
               <div className="space-y-2.5 max-w-xl">
@@ -75,7 +75,7 @@ export default function HomePage() {
             </div>
           </ScrollReveal>
 
-          <ol className="grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-9 items-start">
+          <ol className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-9 items-start pt-2">
             {PROCESS_STEPS.map((step, idx) => (
               <li key={step.index} className="relative">
                 <ScrollReveal delayMs={idx * 80} className="flex flex-col gap-4">
@@ -83,7 +83,7 @@ export default function HomePage() {
                     {/* Circular numbered badge perched on top-left corner edge */}
                     <span
                       aria-hidden="true"
-                      className="absolute -top-3.5 left-0 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--cta-bg)] text-[10.5px] font-semibold text-[var(--cta-fg)] tabular-nums shadow-sm"
+                      className="absolute -top-3 left-2.5 z-20 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--cta-bg)] text-[10.5px] font-semibold text-[var(--cta-fg)] tabular-nums shadow-sm"
                     >
                       {step.index}
                     </span>
@@ -141,11 +141,11 @@ export default function HomePage() {
       </section>
 
       {/* 3. Discover Face Shape — Interactive Six Silhouettes */}
-      <section className="relative overflow-hidden bg-[var(--shape-section-bg)] py-16 lg:py-22 border-y border-[var(--border)]/50">
+      <section className="relative overflow-hidden bg-[var(--shape-section-bg)] py-14 sm:py-16 lg:py-22 border-y border-[var(--border)]/50">
         <SectionBackdrop variant="shapes" />
-        <div className="relative z-10 mx-auto max-w-[1280px] px-5 md:px-8 lg:px-10">
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 md:px-8 lg:px-10">
           <ScrollReveal>
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-9">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-9">
               <div className="space-y-2.5 max-w-xl">
                 <div className="flex items-center gap-3">
                   <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-deep)]">
@@ -153,7 +153,7 @@ export default function HomePage() {
                   </p>
                   <span aria-hidden="true" className="h-px w-12 bg-[var(--accent)]/40" />
                 </div>
-                <h2 className="font-serif text-[clamp(2.1rem,3.6vw,2.95rem)] leading-[1.06] text-[var(--text)]">
+                <h2 className="font-serif text-[clamp(2rem,3.6vw,2.95rem)] leading-[1.06] text-[var(--text)]">
                   Six silhouettes,
                   <br />
                   drawn <em className="italic text-[var(--accent)]">in proportion.</em>
@@ -171,10 +171,10 @@ export default function HomePage() {
       {/* 4. Explore Styles */}
       <section
         id="explore-your-style"
-        className="relative overflow-hidden bg-[var(--background)] py-16 lg:py-22 scroll-mt-20"
+        className="relative overflow-hidden bg-[var(--background)] py-14 sm:py-16 lg:py-22 scroll-mt-20"
       >
         <SectionBackdrop variant="styles" />
-        <div className="relative z-10 mx-auto max-w-[1280px] px-5 md:px-8 lg:px-10">
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 md:px-8 lg:px-10">
           <ScrollReveal>
             <HomeStylePreviews />
           </ScrollReveal>
@@ -184,10 +184,10 @@ export default function HomePage() {
       {/* 5. Privacy & Trust */}
       <section
         id="privacy-and-trust"
-        className="relative overflow-hidden bg-[var(--surface)]/50 pt-16 lg:pt-22 pb-10 border-t border-[var(--border)]/50 scroll-mt-20"
+        className="relative overflow-hidden bg-[var(--surface)]/50 pt-14 sm:pt-16 lg:pt-22 pb-10 border-t border-[var(--border)]/50 scroll-mt-20"
       >
         <SectionBackdrop variant="privacy" />
-        <div className="relative z-10 mx-auto max-w-[1280px] px-5 md:px-8 lg:px-10">
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 md:px-8 lg:px-10">
           <ScrollReveal>
             <HomePrivacyInteractive />
           </ScrollReveal>
@@ -195,8 +195,8 @@ export default function HomePage() {
       </section>
 
       {/* 6. Ready to Explore CTA Banner */}
-      <section className="relative overflow-hidden bg-[var(--background)] pt-6 pb-16 lg:pb-20">
-        <div className="relative z-10 mx-auto max-w-[1280px] px-5 md:px-8 lg:px-10">
+      <section className="relative overflow-hidden bg-[var(--background)] pt-6 pb-14 sm:pb-16 lg:pb-20">
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 md:px-8 lg:px-10">
           <ScrollReveal>
             <HomeConversionStage />
           </ScrollReveal>

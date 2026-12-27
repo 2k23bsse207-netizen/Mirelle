@@ -140,7 +140,7 @@ export function BeforeAfterComparison({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[var(--surface)] select-none touch-none cursor-ew-resize shadow-[0_18px_40px_-24px_rgba(36,37,34,0.28)]"
+          className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[var(--surface)] select-none touch-none cursor-ew-resize shadow-[var(--plate-shadow)]"
         >
           {/* After (full base layer) */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -166,7 +166,7 @@ export function BeforeAfterComparison({
           </div>
 
           {/* Labels */}
-          <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[var(--text)]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--background)] pointer-events-none">
+          <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-[var(--photo-scrim)] backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--photo-overlay-ink)] pointer-events-none">
             {beforeLabel}
           </span>
           <span className="absolute top-4 right-4 px-3 py-1 rounded-full bg-[var(--background)]/88 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)] pointer-events-none">
@@ -175,7 +175,7 @@ export function BeforeAfterComparison({
 
           {/* Divider line & draggable handle */}
           <div
-            className="absolute top-0 bottom-0 w-[2px] bg-[var(--background)] shadow-[0_0_12px_rgba(36,37,34,0.5)] pointer-events-none"
+            className="absolute top-0 bottom-0 w-[2px] bg-[var(--background)] shadow-[0_0_12px_rgba(0,0,0,0.48)] pointer-events-none"
             style={{ left: `${splitPct}%` }}
           />
           <div
@@ -187,7 +187,7 @@ export function BeforeAfterComparison({
             aria-valuenow={Math.round(splitPct)}
             onKeyDown={handleKeyDown}
             style={{ left: `${splitPct}%` }}
-            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--background)] text-[var(--text)] shadow-[0_8px_24px_rgba(36,37,34,0.35)] border border-[var(--accent)]/60 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[var(--background)] text-[var(--text)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] border border-[var(--accent)]/60 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             <MoveHorizontal className="w-4 h-4" />
           </div>
@@ -197,7 +197,7 @@ export function BeforeAfterComparison({
           <figure className="relative rounded-[24px] overflow-hidden bg-[var(--surface)] aspect-[4/5]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={beforeUrl} alt={altBefore} className="w-full h-full object-cover" />
-            <figcaption className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[var(--text)]/78 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--background)]">
+            <figcaption className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[var(--photo-scrim)] backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--photo-overlay-ink)]">
               {beforeLabel}
             </figcaption>
           </figure>
