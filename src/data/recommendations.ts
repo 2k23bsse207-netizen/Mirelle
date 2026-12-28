@@ -117,7 +117,7 @@ export const HAIRSTYLE_RECOMMENDATIONS: HairstyleRecommendation[] = [
       'A softly knotted updo resting at the nape with two slender tendrils flanking the cheekbone.',
     whyItWorks:
       'Clears visual clutter from the jawline while framing the outer cheek arch with refined softness.',
-    bestFor: ['oval', 'square', 'heart', 'diamond'],
+    bestFor: ['oval', 'square', 'diamond'],
     cautionFor: 'Leave gentle crown fullness on round faces rather than pulling hair tightly flat.',
   },
 
@@ -249,7 +249,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     styleCategories: ['women'],
     summary: 'Subtle upward lift at the outer brow corner without theatrical exaggeration.',
     geometryNote: 'Draws focus to the upper cheek line and gently lifts narrow foreheads.',
-    bestFor: ['diamond', 'square', 'oval', 'heart'],
+    bestFor: ['diamond', 'square', 'oval'],
     avoidFor: 'Keep outer wing width aligned with cheekbones on wider heart-shaped brows.',
     bridgeFit: '19 mm sculpted acetate bridge',
   },
@@ -323,7 +323,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     styleCategories: ['women'],
     summary: 'Softly flaring outer corners tapering gracefully down into slightly deeper lenses.',
     geometryNote: 'Balances narrower chins and prominent jaw angles with expressive upper symmetry.',
-    bestFor: ['square', 'heart', 'oval', 'oblong'],
+    bestFor: ['square', 'oval', 'oblong'],
     avoidFor: 'Avoid overly broad wings if your upper forehead is significantly wider than your cheeks.',
     bridgeFit: '18 mm sculpted acetate bridge',
   },
@@ -347,7 +347,7 @@ export const EYEWEAR_RECOMMENDATIONS: EyewearRecommendation[] = [
     styleCategories: ['women'],
     summary: 'Generous lens height and clean architectural corners designed to divide taller midfaces.',
     geometryNote: 'Shortens elongated vertical proportions smoothly while creating a confident focal point.',
-    bestFor: ['oblong', 'oval', 'round'],
+    bestFor: ['oblong', 'oval'],
     avoidFor: 'On compact narrow faces, oversized frames can slide low onto cheeks and obscure brows.',
     bridgeFit: '18 mm elevated saddle bridge',
   },
@@ -434,7 +434,7 @@ export const HAIRSTYLE_ATTRIBUTES: Record<string, HairstyleAttributes> = {
       'Very fine straight hair can lose separation and collapse flat around the cheek.',
       'Tight coily textures require extra shaping so the perimeter stays balanced rather than triangular.',
     ],
-    avoidForTraits: ['narrow_chin'],
+    avoidForTraits: [],
   },
   'curtain-bangs-waves': {
     textures: ['straight', 'wavy', 'curly'],
@@ -560,7 +560,7 @@ export const HAIRSTYLE_ATTRIBUTES: Record<string, HairstyleAttributes> = {
       'Pulled tightly flat, it can make compact round faces appear wider across the cheeks.',
       'Offers minimal coverage if you prefer framing a wider forehead.',
     ],
-    avoidForTraits: ['compact_face', 'wide_forehead'],
+    avoidForTraits: ['wide_forehead'],
   },
   'french-textured-crop': {
     textures: ['straight', 'wavy', 'curly', 'coily'],
@@ -1016,7 +1016,7 @@ export const BEARD_ATTRIBUTES: Record<string, BeardAttributes> = {
       'Can feel too soft if your goal is sharper, more angular jaw definition.',
       'Outer corners require scissor blending rather than hard razor straight lines.',
     ],
-    avoidForTraits: ['compact_face'],
+    avoidForTraits: [],
   },
   'fuller-lower-jaw': {
     lengthCategory: 'full',

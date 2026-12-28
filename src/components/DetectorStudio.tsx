@@ -28,6 +28,7 @@ import {
   ViewportBrackets,
 } from '@/components/FacialGeometryArtwork';
 import { ImageValidationAlert } from '@/components/ImageValidationAlert';
+import { FaceAnalyzerGuide } from '@/components/FaceAnalyzerGuide';
 import { PortraitAnalysisViewer } from '@/components/PortraitAnalysisViewer';
 import { SectionBackdrop } from '@/components/SectionBackdrop';
 import { usePortrait } from '@/context/PortraitContext';
@@ -1225,26 +1226,65 @@ export function DetectorStudio() {
         aria-label="Upload portrait photograph"
       />
 
-      {/* Calm studio header */}
+      {/* Calm studio header with unboxed metadata and quick chapter links */}
       <section className="relative overflow-hidden bg-[var(--surface)]">
         <SectionBackdrop variant="banner" />
         <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-10 py-9 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
             <div className="lg:col-span-8 space-y-3">
               <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
-                Private Portrait Studio
+                Private Face Analysis Studio
               </p>
               <h1 className="font-serif text-[clamp(2.3rem,4.2vw,3.5rem)] leading-[1.04] tracking-[-0.02em] text-[var(--text)]">
-                Frame your portrait <em className="italic text-[var(--accent)]">in calm light</em>.
+                Analyze your proportions <em className="italic text-[var(--accent)]">on-device</em>.
               </h1>
-            </div>
-            <div className="lg:col-span-4 space-y-2.5">
-              <CaliperRule color="var(--accent)" className="w-36 h-3" />
-              <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
-                Upload a front-facing photo or use guided live camera capture. Analysis stays privately on your device.
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--text-secondary)] pt-1 tabular-nums">
+                <span>478 MediaPipe landmarks</span>
+                <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
+                <span>6 reference silhouettes</span>
+                <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
+                <span>Zero server uploads</span>
               </p>
             </div>
+            <div className="lg:col-span-4 space-y-3">
+              <CaliperRule color="var(--accent)" className="w-36 h-3" />
+              <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
+                Upload a front-facing photo or use guided live camera capture. Full landmark overlays, ratios, and styling guidance stay privately in your browser.
+              </p>
+              <nav
+                aria-label="Analyzer guide sections"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] font-medium text-[var(--text)]"
+              >
+                <a href="#six-face-shapes" className="hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap">
+                  Six shapes
+                </a>
+                <a href="#comparison-table" className="hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap">
+                  Comparison
+                </a>
+                <a href="#methodology" className="hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap">
+                  Methodology
+                </a>
+                <a href="#analyzer-faq" className="hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap">
+                  FAQ
+                </a>
+              </nav>
+            </div>
           </div>
+
+          {/* At-a-glance report contents (compact so upload/camera workspace stays immediately visible) */}
+          <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-7 pt-6 border-t border-[var(--border)] text-[12.5px]">
+            {[
+              ['Annotated overlay', '478 landmarks, FH/CB/JW spans & contour angle'],
+              ['6 ratios & thirds', 'Reliability flags mark uncertain measurements'],
+              ['6-shape comparison', 'Relative fit scores & blended-shape nuance'],
+              ['Tailored styling', 'Optional Men / Women / All hair, frames & beards'],
+            ].map(([title, note]) => (
+              <div key={title} className="space-y-0.5 min-w-0">
+                <dt className="font-semibold text-[var(--text)]">{title}</dt>
+                <dd className="text-[var(--text-secondary)] leading-snug">{note}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
@@ -1553,7 +1593,7 @@ export function DetectorStudio() {
                         </span>
                       )}
                     </h2>
-                    <p className="text-[13px] text-[var(--accent-deep)]">
+                    <p className="text-[13px] text-[var(--accent-deep)] tabular-nums">
                       {primaryProfile
                         ? `${
                             analysis.confidenceLevel === 'high'
@@ -1561,7 +1601,7 @@ export function DetectorStudio() {
                               : analysis.confidenceLevel === 'moderate'
                                 ? 'Moderate'
                                 : 'Borderline'
-                          } shape-call confidence`
+                          } shape-call confidence · ${analysis.confidenceScore}/100`
                         : 'Measurements too limited for a shape call'}
                     </p>
                   </div>
@@ -1638,7 +1678,7 @@ export function DetectorStudio() {
                       href="/results"
                       className="group btn-primary px-6 py-3 text-[13.5px] whitespace-nowrap"
                     >
-                      View Full Results
+                      View Full Report
                       <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                     </Link>
                     <button
@@ -1649,6 +1689,12 @@ export function DetectorStudio() {
                       <RefreshCw className="w-3.5 h-3.5" />
                       {uploadedPhoto.source === 'camera' ? 'Retake' : 'Replace Photo'}
                     </button>
+                    <Link
+                      href="/results#measurement-report"
+                      className="text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap"
+                    >
+                      Jump to ratios
+                    </Link>
                   </div>
                 </div>
               ) : (
@@ -2123,6 +2169,8 @@ export function DetectorStudio() {
           </Disclosure>
         </div>
       </section>
+
+      <FaceAnalyzerGuide />
 
       {isAnalyzing &&
         uploadedPhoto &&

@@ -20,6 +20,7 @@ import { usePortrait } from '@/context/PortraitContext';
 import { BEARD_MEDIA, EYEWEAR_MEDIA } from '@/data/catalogMedia';
 import { FACE_SHAPES, FACE_SHAPE_MAP } from '@/data/faceShapes';
 import { BEARD_ATTRIBUTES, EYEWEAR_ATTRIBUTES } from '@/data/recommendations';
+import { getAudienceBadgeLabel, groupByAudience } from '@/lib/styleGrouping';
 import {
   DEFAULT_STYLING_PREFERENCES,
   formatStyleCategoryLabel,
@@ -118,6 +119,11 @@ export function GlassesBrowser({
       return matchesShape && matchesCategory && matchesFrameShape;
     });
   }, [stylingPlan.eyewear, shapeFilter, styleCategory, frameShapeFilter]);
+
+  const groupedFrames = useMemo(
+    () => (styleCategory === 'all' ? groupByAudience(filteredFrames) : []),
+    [filteredFrames, styleCategory]
+  );
 
   const filteredBeards = useMemo(() => {
     return stylingPlan.beards.filter((entry) => {
@@ -567,107 +573,134 @@ export function GlassesBrowser({
                 )}
               </div>
 
-              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {filteredFrames.map((entry) => {
-                  const { item: frame } = entry;
-                  const attrs = EYEWEAR_ATTRIBUTES[frame.id];
-                  const selected = previewFrame.item.id === frame.id;
-                  const directionsText = formatStyleCategoryLabel(frame.styleCategories);
+              <div className="lg:col-span-7 space-y-8">
+                {(() => {
+                  const renderFrameCard = (entry: (typeof filteredFrames)[number]) => {
+                    const { item: frame } = entry;
+                    const attrs = EYEWEAR_ATTRIBUTES[frame.id];
+                    const selected = previewFrame.item.id === frame.id;
+                    const directionsText = formatStyleCategoryLabel(frame.styleCategories);
 
-                  return (
-                    <article
-                      key={frame.id}
-                      onClick={() => setPreviewFrameId(frame.id)}
-                      onMouseEnter={() => setPreviewFrameId(frame.id)}
-                      className={`group rounded-[22px] p-5 sm:p-6 transition-colors duration-200 cursor-pointer flex flex-col justify-between gap-5 ${
-                        selected
-                          ? 'bg-[var(--surface-strong)] text-[var(--text)] ring-1 ring-[var(--accent)] shadow-[var(--plate-shadow)]'
-                          : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
-                      }`}
-                    >
-                      <div className="space-y-4">
-                        {EYEWEAR_MEDIA[frame.id] ? (
-                          <CatalogPhoto
-                            media={EYEWEAR_MEDIA[frame.id]}
-                            className={`w-full aspect-[4/3] rounded-2xl border ${
-                              selected ? 'border-[var(--accent)]/50' : 'border-[var(--border)]/70'
-                            }`}
-                            imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                          />
-                        ) : (
-                          <div
-                            className={`py-5 px-4 rounded-2xl flex items-center justify-center ${
-                              selected ? 'bg-[var(--background)] border border-[var(--accent)]/30' : 'bg-[var(--background)]'
-                            }`}
-                          >
-                            <FrameSilhouette
-                              shape={frame.shape}
-                              color={selected ? 'var(--accent-deep)' : 'var(--text)'}
+                    return (
+                      <article
+                        key={frame.id}
+                        onClick={() => setPreviewFrameId(frame.id)}
+                        onMouseEnter={() => setPreviewFrameId(frame.id)}
+                        className={`group rounded-[22px] p-5 sm:p-6 transition-colors duration-200 cursor-pointer flex flex-col justify-between gap-5 ${
+                          selected
+                            ? 'bg-[var(--surface-strong)] text-[var(--text)] ring-1 ring-[var(--accent)] shadow-[var(--plate-shadow)]'
+                            : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
+                        }`}
+                      >
+                        <div className="space-y-4">
+                          {EYEWEAR_MEDIA[frame.id] ? (
+                            <CatalogPhoto
+                              media={EYEWEAR_MEDIA[frame.id]}
+                              className={`w-full aspect-[4/3] rounded-2xl border ${
+                                selected ? 'border-[var(--accent)]/50' : 'border-[var(--border)]/70'
+                              }`}
+                              imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                             />
-                          </div>
-                        )}
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2 text-[12px] tabular-nums">
-                            <p className="text-[var(--accent-deep)]">
-                              {cap(frame.shape)}
-                              <span aria-hidden="true"> · </span>
-                              {attrs?.fit.visualWeight ?? 'Medium'} weight
-                              <span aria-hidden="true"> · </span>
-                              {entry.matchTier}
+                          ) : (
+                            <div
+                              className={`py-5 px-4 rounded-2xl flex items-center justify-center ${
+                                selected ? 'bg-[var(--background)] border border-[var(--accent)]/30' : 'bg-[var(--background)]'
+                              }`}
+                            >
+                              <FrameSilhouette
+                                shape={frame.shape}
+                                color={selected ? 'var(--accent-deep)' : 'var(--text)'}
+                              />
+                            </div>
+                          )}
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-[12px] tabular-nums">
+                              <p className="text-[var(--accent-deep)]">
+                                {getAudienceBadgeLabel(frame.styleCategories)}
+                                <span aria-hidden="true"> · </span>
+                                {cap(frame.shape)}
+                                <span aria-hidden="true"> · </span>
+                                {entry.matchTier}
+                              </p>
+                              {hasRealAnalysis && (
+                                <span
+                                  className={`font-semibold ${
+                                    selected ? 'text-[var(--accent-deep)]' : 'text-[var(--text)]'
+                                  }`}
+                                >
+                                  {entry.compatibilityScore}/100
+                                </span>
+                              )}
+                            </div>
+                            <h2 className="font-serif text-[25px] leading-tight">
+                              {frame.name}
+                            </h2>
+                            <p className="text-[12px] text-[var(--text-muted)]">
+                              {attrs?.fit.visualWeight ?? 'Medium'} weight · {directionsText}
                             </p>
-                            {hasRealAnalysis && (
-                              <span
-                                className={`font-semibold ${
-                                  selected ? 'text-[var(--accent-deep)]' : 'text-[var(--text)]'
-                                }`}
-                              >
-                                {entry.compatibilityScore}/100
-                              </span>
+                            <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                              {entry.whyItSuits}
+                            </p>
+                            {entry.potentialDisadvantages[0] && (
+                              <p className="text-[12.5px] leading-snug text-[var(--text-muted)]">
+                                <span className="font-medium text-[var(--text)]">
+                                  Tradeoff:{' '}
+                                </span>
+                                {entry.potentialDisadvantages[0]}
+                              </p>
                             )}
                           </div>
-                          <h2 className="font-serif text-[25px] leading-tight">
-                            {frame.name}
-                          </h2>
-                          <p className="text-[12px] text-[var(--text-muted)]">
-                            {directionsText}
-                          </p>
-                          <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-                            {entry.whyItSuits}
-                          </p>
-                          {entry.potentialDisadvantages[0] && (
-                            <p className="text-[12.5px] leading-snug text-[var(--text-muted)]">
-                              <span className="font-medium text-[var(--text)]">
-                                Tradeoff:{' '}
-                              </span>
-                              {entry.potentialDisadvantages[0]}
-                            </p>
-                          )}
                         </div>
-                      </div>
 
-                      <div className="flex items-center gap-2.5 pt-2 border-t border-[var(--border)]">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedRec(entry);
-                          }}
-                          className="flex-1 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap bg-[var(--background)] text-[var(--text)] border border-[var(--border)] hover:bg-[var(--border)]"
-                        >
-                          Details
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                        <Link
-                          href={`/try-on?category=eyewear&style=${frame.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="flex-1 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:bg-[var(--cta-hover)]"
-                        >
-                          Try on
-                        </Link>
-                      </div>
-                    </article>
+                        <div className="flex items-center gap-2.5 pt-2 border-t border-[var(--border)]">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedRec(entry);
+                            }}
+                            className="flex-1 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap bg-[var(--background)] text-[var(--text)] border border-[var(--border)] hover:bg-[var(--border)]"
+                          >
+                            Details
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                          <Link
+                            href={`/try-on?category=eyewear&style=${frame.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex-1 min-h-[40px] px-3.5 py-2 rounded-full text-[12.5px] font-semibold inline-flex items-center justify-center transition-colors whitespace-nowrap bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:bg-[var(--cta-hover)]"
+                          >
+                            Try on
+                          </Link>
+                        </div>
+                      </article>
+                    );
+                  };
+
+                  if (styleCategory === 'all') {
+                    return groupedFrames.map((group) => (
+                      <section key={group.key} className="space-y-4" aria-label={`${group.label} eyewear`}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] pb-2">
+                          <h2 className="font-serif text-[24px] leading-none text-[var(--text)]">
+                            {group.label}{' '}
+                            <span className="font-sans text-[12.5px] font-normal text-[var(--text-muted)] tabular-nums">
+                              · {group.items.length} {group.items.length === 1 ? 'frame' : 'frames'}
+                            </span>
+                          </h2>
+                          <span className="text-[12px] text-[var(--text-muted)]">{group.description}</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                          {group.items.map((entry) => renderFrameCard(entry))}
+                        </div>
+                      </section>
+                    ));
+                  }
+
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                      {filteredFrames.map((entry) => renderFrameCard(entry))}
+                    </div>
                   );
-                })}
+                })()}
               </div>
             </div>
           ) : (

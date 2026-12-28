@@ -545,7 +545,7 @@ interface ShapePrototype {
   lowerFaceContourAngle: number;
 }
 
-const PROTOTYPES: Record<FaceShapeId, ShapePrototype> = {
+export const PROTOTYPES: Record<FaceShapeId, ShapePrototype> = {
   oval: {
     lengthToWidth: 1.28,
     foreheadToCheek: 0.79,
@@ -598,7 +598,7 @@ type ShapeFeatureKey = keyof ShapePrototype;
  * unreliable only if the margin and quality support it. Forehead-to-jaw is
  * intentionally absent to avoid double-counting its two component ratios.
  */
-const WEIGHTS: Record<ShapeFeatureKey, number> = {
+export const WEIGHTS: Record<ShapeFeatureKey, number> = {
   lengthToWidth: 2.9,
   foreheadToCheek: 2.1,
   jawToCheek: 2.3,
@@ -606,7 +606,7 @@ const WEIGHTS: Record<ShapeFeatureKey, number> = {
   lowerFaceContourAngle: 1.6,
 };
 
-const TOTAL_FEATURE_WEIGHT = Object.values(WEIGHTS).reduce((sum, weight) => sum + weight, 0);
+export const TOTAL_FEATURE_WEIGHT = Object.values(WEIGHTS).reduce((sum, weight) => sum + weight, 0);
 
 interface ShapeFeatureDefinition {
   key: ShapeFeatureKey;

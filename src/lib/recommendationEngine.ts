@@ -24,7 +24,10 @@ import {
   type RecommendationInfluence,
   type ScoredRecommendation,
   type StylingPreferences,
+  type UnreliableMeasurementNote,
 } from '@/types/styling';
+
+export const RECOMMENDED_SCORE_THRESHOLD = 64;
 
 type FacialTrait =
   | 'long_face'
@@ -40,49 +43,99 @@ type FacialTrait =
 interface DerivedTraitProfile {
   traits: Set<FacialTrait>;
   labels: string[];
+  excludedGroups: string[];
+}
+
+function getUnreliableSet(
+  analysis: FaceAnalysisResult | null
+): Set<UnreliableMeasurementNote['id']> {
+  return new Set(
+    (analysis?.reliability?.unreliableMeasurements ?? []).map((item) => item.id)
+  );
 }
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
 }
 
-function jawProfileValue(m: FacialMeasurements): string {
-  return m.lowerFaceContourAngleDeg === null
+function jawProfileValue(
+  m: FacialMeasurements,
+  angleReliable: boolean
+): string {
+  return !angleReliable || m.lowerFaceContourAngleDeg === null
     ? String(m.jawToCheekboneRatio)
     : `${m.jawToCheekboneRatio} (~${m.lowerFaceContourAngleDeg}°)`;
 }
 
-function contourAngleText(m: FacialMeasurements): string {
-  return m.lowerFaceContourAngleDeg === null ? '' : ` (~${m.lowerFaceContourAngleDeg}°)`;
+function contourAngleText(
+  m: FacialMeasurements,
+  angleReliable: boolean
+): string {
+  return !angleReliable || m.lowerFaceContourAngleDeg === null
+    ? ''
+    : ` (~${m.lowerFaceContourAngleDeg}°)`;
 }
 
 function matchTierFromScore(score: number): MatchTier {
   if (score >= 78) return 'Strong fit';
-  if (score >= 64) return 'Good fit';
+  if (score >= RECOMMENDED_SCORE_THRESHOLD) return 'Good fit';
   if (score >= 50) return 'Consider with care';
   return 'Less suited';
 }
 
-function extractFacialTraits(m: FacialMeasurements): DerivedTraitProfile {
+function extractFacialTraits(
+  m: FacialMeasurements,
+  unreliable: Set<UnreliableMeasurementNote['id']>
+): DerivedTraitProfile {
   const traits = new Set<FacialTrait>();
   const labels: string[] = [];
+  const excludedGroups: string[] = [];
 
-  if (m.faceHeightToWidthRatio >= 1.33) {
-    traits.add('long_face');
-    labels.push(`Elongated ratio (H÷W ${m.faceHeightToWidthRatio})`);
-  } else if (m.faceHeightToWidthRatio <= 1.21) {
-    traits.add('compact_face');
-    labels.push(`Compact ratio (H÷W ${m.faceHeightToWidthRatio})`);
+  const cheekOk = !unreliable.has('cheekbone_width');
+  const heightOk = cheekOk && !unreliable.has('height_width');
+  const foreheadOk = cheekOk && !unreliable.has('forehead_width');
+  const jawOk = cheekOk && !unreliable.has('jaw_width');
+  const chinOk = jawOk && !unreliable.has('chin_taper');
+  const angleOk =
+    jawOk &&
+    cheekOk &&
+    !unreliable.has('lower_face_contour_angle') &&
+    m.lowerFaceContourAngleDeg !== null;
+  const fhJawOk = foreheadOk && jawOk;
+  const thirdsOk = !unreliable.has('vertical_thirds');
+
+  if (!heightOk) excludedGroups.push('height-to-width');
+  if (!foreheadOk) excludedGroups.push('forehead width');
+  if (!jawOk) excludedGroups.push('jaw width');
+  if (!chinOk && jawOk) excludedGroups.push('chin taper');
+  if (!angleOk && jawOk && m.lowerFaceContourAngleDeg !== null) {
+    excludedGroups.push('lower-face contour angle');
+  }
+  if (!thirdsOk) excludedGroups.push('vertical thirds');
+
+  if (heightOk) {
+    if (m.faceHeightToWidthRatio >= 1.33) {
+      traits.add('long_face');
+      labels.push(`Elongated ratio (H÷W ${m.faceHeightToWidthRatio})`);
+    } else if (m.faceHeightToWidthRatio <= 1.21) {
+      traits.add('compact_face');
+      labels.push(`Compact ratio (H÷W ${m.faceHeightToWidthRatio})`);
+    }
   }
 
-  const contourAngle = m.lowerFaceContourAngleDeg;
-  if (m.jawToCheekboneRatio >= 0.82 || (contourAngle !== null && contourAngle <= 139)) {
+  const contourAngle = angleOk ? m.lowerFaceContourAngleDeg : null;
+  if (
+    (jawOk && m.jawToCheekboneRatio >= 0.82) ||
+    (contourAngle !== null && contourAngle <= 139)
+  ) {
     traits.add('wide_jaw');
-    labels.push(
-      m.jawToCheekboneRatio >= 0.82
-        ? `Broad jawline (JW÷CB ${jawProfileValue(m)})`
-        : `Defined lower-face contour angle (JW÷CB ${jawProfileValue(m)})`
-    );
+    if (jawOk && m.jawToCheekboneRatio >= 0.82) {
+      labels.push(
+        `Broad jawline (JW÷CB ${jawProfileValue(m, angleOk)})`
+      );
+    } else if (contourAngle !== null) {
+      labels.push(`Defined lower-face contour angle (~${contourAngle}°)`);
+    }
   }
 
   if (contourAngle !== null && contourAngle >= 150) {
@@ -90,34 +143,56 @@ function extractFacialTraits(m: FacialMeasurements): DerivedTraitProfile {
     labels.push(`Soft jaw curve (${contourAngle}°)`);
   }
 
-  if (m.foreheadToJawRatio >= 1.12 || m.foreheadToCheekboneRatio >= 0.85) {
+  // Require true forehead-over-jaw excess so equal-width square faces
+  // (e.g., FH÷CB 0.87, JW÷CB 0.87, FH÷JW 1.00) are not labeled wide_forehead.
+  if (
+    (fhJawOk && m.foreheadToJawRatio >= 1.12) ||
+    (fhJawOk &&
+      m.foreheadToCheekboneRatio >= 0.85 &&
+      m.foreheadToJawRatio >= 1.08)
+  ) {
     traits.add('wide_forehead');
     labels.push(`Broader forehead (FH÷JW ${m.foreheadToJawRatio})`);
-  } else if (m.foreheadToCheekboneRatio <= 0.76) {
+  } else if (foreheadOk && m.foreheadToCheekboneRatio <= 0.76) {
     traits.add('narrow_brow');
     labels.push(`Slender upper temples (FH÷CB ${m.foreheadToCheekboneRatio})`);
   }
 
-  if (m.jawToCheekboneRatio <= 0.74 || m.chinTaperRatio <= 0.59) {
+  if (
+    (jawOk && m.jawToCheekboneRatio <= 0.74) ||
+    (chinOk && m.chinTaperRatio <= 0.59)
+  ) {
     traits.add('narrow_chin');
-    labels.push(`Tapered chin (chin taper ${m.chinTaperRatio})`);
+    labels.push(
+      chinOk
+        ? `Tapered chin (chin taper ${m.chinTaperRatio})`
+        : `Narrower jaw (JW÷CB ${m.jawToCheekboneRatio})`
+    );
   }
 
-  if (m.verticalThirds.upper >= 26) {
+  if (thirdsOk && m.verticalThirds.upper >= 26) {
     traits.add('tall_upper_third');
     labels.push(`Prominent upper third (${Math.round(m.verticalThirds.upper)}%)`);
   }
 
-  if (m.verticalThirds.lower >= 41) {
+  if (thirdsOk && m.verticalThirds.lower >= 41) {
     traits.add('tall_lower_third');
     labels.push(`Longer lower third (${Math.round(m.verticalThirds.lower)}%)`);
   }
 
   if (labels.length === 0) {
-    labels.push(`Balanced proportions (H÷W ${m.faceHeightToWidthRatio}, FH÷JW ${m.foreheadToJawRatio})`);
+    if (heightOk && fhJawOk) {
+      labels.push(
+        `Balanced proportions (H÷W ${m.faceHeightToWidthRatio}, FH÷JW ${m.foreheadToJawRatio})`
+      );
+    } else if (heightOk) {
+      labels.push(`Measured height ratio (H÷W ${m.faceHeightToWidthRatio})`);
+    } else {
+      labels.push('Limited reliable ratios available');
+    }
   }
 
-  return { traits, labels };
+  return { traits, labels, excludedGroups };
 }
 
 /**
@@ -127,7 +202,13 @@ function extractFacialTraits(m: FacialMeasurements): DerivedTraitProfile {
 function computeShapeAffinityBase(
   analysis: FaceAnalysisResult,
   bestFor: FaceShapeId[]
-): { base: number; matchedShapes: string[]; bestAffinity: number } {
+): {
+  base: number;
+  matchedShapes: string[];
+  bestAffinity: number;
+  isPrimaryMatch: boolean;
+  isSecondaryMatch: boolean;
+} {
   const scoreMap = new Map<FaceShapeId, number>();
   for (const s of analysis.shapeScores) {
     scoreMap.set(s.shapeId, s.score);
@@ -138,30 +219,83 @@ function computeShapeAffinityBase(
   const avgMatchScore =
     bestForScores.reduce((acc, v) => acc + v, 0) / Math.max(1, bestForScores.length);
 
-  // Pull top 2 user shapes to check how closely the item tracks the user's blend
   const top1 = analysis.shapeScores[0];
   const top2 = analysis.shapeScores[1];
   let blendBonus = 0;
   const matchedShapes: string[] = [];
+  const isPrimaryMatch = Boolean(top1 && bestFor.includes(top1.shapeId));
+  const isSecondaryMatch = Boolean(top2 && bestFor.includes(top2.shapeId));
 
-  if (top1 && bestFor.includes(top1.shapeId)) {
+  if (isPrimaryMatch && top1) {
     blendBonus += 9;
     matchedShapes.push(`${FACE_SHAPE_MAP[top1.shapeId].name} (${top1.score})`);
   }
-  if (top2 && bestFor.includes(top2.shapeId)) {
+  if (isSecondaryMatch && top2) {
     const secondWeight = analysis.secondaryShape === top2.shapeId ? 6 : 3;
     blendBonus += secondWeight;
     matchedShapes.push(`${FACE_SHAPE_MAP[top2.shapeId].name} (${top2.score})`);
   }
 
-  // Balanced base (~36–66) so additive measurement rules and preference weights
-  // separate items cleanly without hitting the display ceiling.
   const base = maxMatchScore * 0.44 + avgMatchScore * 0.16 + blendBonus;
   return {
     base: clamp(base, 30, 68),
     matchedShapes,
     bestAffinity: Math.round(maxMatchScore),
+    isPrimaryMatch,
+    isSecondaryMatch,
   };
+}
+
+interface SortMeta {
+  isPrimaryMatch: boolean;
+  bestAffinity: number;
+}
+
+interface RankedEntry<T, C extends 'hairstyle' | 'eyewear' | 'beard'> {
+  entry: ScoredRecommendation<T, C>;
+  meta: SortMeta;
+}
+
+function buildMeasurementExplanation(
+  baseText: string,
+  analysis: FaceAnalysisResult | null,
+  affinity: ReturnType<typeof computeShapeAffinityBase> | null,
+  bestFor: FaceShapeId[],
+  whyParts: string[]
+): string {
+  if (!analysis || !affinity) return baseText;
+
+  const primaryName = analysis.primaryShape
+    ? FACE_SHAPE_MAP[analysis.primaryShape].name
+    : 'your detected';
+  const bits: string[] = [];
+
+  if (affinity.matchedShapes.length > 0) {
+    bits.push(`Matches ${affinity.matchedShapes.join(' + ')}`);
+  } else {
+    bits.push(
+      `Primarily suited to ${bestFor.map((s) => FACE_SHAPE_MAP[s].name).join(', ')} profiles rather than ${primaryName}`
+    );
+  }
+
+  if (whyParts.length > 0) {
+    bits.push(`specifically ${whyParts.join(' and ')}`);
+  }
+
+  return `${baseText} ${bits.join('; ')}.`;
+}
+
+function appendExcludedGuard(
+  influences: RecommendationInfluence[],
+  excludedGroups: string[]
+): void {
+  if (excludedGroups.length === 0) return;
+  influences.push({
+    metric: 'Reliability guard',
+    value: 'Excluded',
+    impact: 'neutral',
+    note: `Skipped rules depending on ${excludedGroups.join(', ')} due to image-quality reliability flags.`,
+  });
 }
 
 /**
@@ -207,20 +341,27 @@ function scoreHairstyle(
   item: HairstyleRecommendation,
   analysis: FaceAnalysisResult | null,
   traits: DerivedTraitProfile,
-  prefs: StylingPreferences
-): ScoredRecommendation<HairstyleRecommendation, 'hairstyle'> {
+  prefs: StylingPreferences,
+  unreliable: Set<UnreliableMeasurementNote['id']>
+): RankedEntry<HairstyleRecommendation, 'hairstyle'> {
   const attrs = HAIRSTYLE_ATTRIBUTES[item.id];
   const influences: RecommendationInfluence[] = [];
   const prefNotes: string[] = [];
   const disadvantages = [...attrs.potentialDisadvantages];
   const ruleSignals: string[] = [];
+  const angleOk =
+    !unreliable.has('lower_face_contour_angle') &&
+    !unreliable.has('jaw_width') &&
+    !unreliable.has('cheekbone_width');
+  const chinOk = !unreliable.has('chin_taper') && !unreliable.has('jaw_width');
 
   let score = 68;
-  let whyParts: string[] = [];
+  const whyParts: string[] = [];
+  let affinity: ReturnType<typeof computeShapeAffinityBase> | null = null;
 
   if (analysis) {
     const m = analysis.measurements;
-    const affinity = computeShapeAffinityBase(analysis, item.bestFor);
+    affinity = computeShapeAffinityBase(analysis, item.bestFor);
     score = affinity.base;
 
     if (affinity.matchedShapes.length > 0) {
@@ -228,7 +369,7 @@ function scoreHairstyle(
         metric: 'Shape affinity',
         value: affinity.matchedShapes.join(' · '),
         impact: 'positive',
-        note: `Matches top detected silhouette affinity.`,
+        note: 'Matches top detected silhouette affinity.',
       });
       ruleSignals.push('shape_affinity_match');
     } else {
@@ -242,7 +383,6 @@ function scoreHairstyle(
       ruleSignals.push('shape_affinity_gap');
     }
 
-    // Direct measurement rules
     if (traits.traits.has('long_face')) {
       if (attrs.hasFringe || attrs.sideVolume === 'full') {
         score += 11;
@@ -254,7 +394,11 @@ function scoreHairstyle(
             ? 'Fringe trims perceived vertical height cleanly.'
             : 'Lateral movement adds balancing width.',
         });
-        whyParts.push('breaks vertical length');
+        whyParts.push(
+          attrs.hasFringe
+            ? `breaks vertical length (H÷W ${m.faceHeightToWidthRatio})`
+            : `adds lateral balance (H÷W ${m.faceHeightToWidthRatio})`
+        );
         ruleSignals.push('long_face_balance');
       } else if (attrs.crownLift === 'high' || (item.length === 'Long' && attrs.sideVolume === 'slim')) {
         score -= 13;
@@ -278,7 +422,7 @@ function scoreHairstyle(
           impact: 'positive',
           note: 'Creates subtle vertical draw against compact cheek proportions.',
         });
-        whyParts.push('adds subtle vertical elongation');
+        whyParts.push(`adds vertical elongation (H÷W ${m.faceHeightToWidthRatio})`);
         ruleSignals.push('compact_face_elongate');
       } else if (attrs.sideVolume === 'full') {
         score -= 12;
@@ -294,11 +438,12 @@ function scoreHairstyle(
     }
 
     if (traits.traits.has('wide_jaw')) {
+      const jawVal = jawProfileValue(m, angleOk);
       if (attrs.jawVolume === 'strong' && item.length === 'Short') {
         score -= 12;
         influences.push({
           metric: 'Jaw ÷ Cheek',
-          value: jawProfileValue(m),
+          value: jawVal,
           impact: 'caution',
           note: 'Jaw-ending blunt weight can accentuate lower corner width.',
         });
@@ -308,25 +453,26 @@ function scoreHairstyle(
         score += 7;
         influences.push({
           metric: 'Jaw ÷ Cheek',
-          value: jawProfileValue(m),
+          value: jawVal,
           impact: 'positive',
           note: 'Flowing layers soften lateral jaw structure gracefully.',
         });
-        whyParts.push('softens defined jaw corners');
+        whyParts.push(`softens jaw corners (JW÷CB ${jawVal})`);
         ruleSignals.push('wide_jaw_soften');
       }
     }
 
     if (traits.traits.has('narrow_chin')) {
+      const chinVal = chinOk ? String(m.chinTaperRatio) : `JW÷CB ${m.jawToCheekboneRatio}`;
       if (attrs.jawVolume === 'strong' || attrs.jawVolume === 'light') {
         score += 8;
         influences.push({
-          metric: 'Chin taper',
-          value: String(m.chinTaperRatio),
+          metric: chinOk ? 'Chin taper' : 'Jaw ÷ Cheek',
+          value: chinOk ? String(m.chinTaperRatio) : String(m.jawToCheekboneRatio),
           impact: 'positive',
           note: 'Lower-third movement adds gentle visual balance beneath a slender chin.',
         });
-        whyParts.push('balances a tapered chin');
+        whyParts.push(`balances a tapered chin (${chinOk ? `taper ${chinVal}` : chinVal})`);
         ruleSignals.push('narrow_chin_support');
       } else {
         score -= 6;
@@ -342,7 +488,7 @@ function scoreHairstyle(
           impact: 'positive',
           note: 'Soft framing tempers a comparatively broad upper third.',
         });
-        whyParts.push('tempers forehead width');
+        whyParts.push(`tempers forehead width (FH÷JW ${m.foreheadToJawRatio})`);
         ruleSignals.push('wide_forehead_fringe');
       } else if (attrs.crownLift === 'high') {
         score -= 5;
@@ -358,6 +504,7 @@ function scoreHairstyle(
           impact: 'positive',
           note: 'Temple-opening framing softens the transition from cheekbones to brow.',
         });
+        whyParts.push(`balances narrow temples (FH÷CB ${m.foreheadToCheekboneRatio})`);
         ruleSignals.push('narrow_brow_balance');
       }
     }
@@ -370,6 +517,7 @@ function scoreHairstyle(
         impact: 'positive',
         note: 'Light brow or curtain fringe visually balances the upper third.',
       });
+      whyParts.push(`balances a taller upper third (${Math.round(m.verticalThirds.upper)}%)`);
       ruleSignals.push('upper_third_fringe');
     }
 
@@ -382,6 +530,23 @@ function scoreHairstyle(
         note: 'Subtle movement near the jaw balances a longer lower facial third.',
       });
     }
+
+    const avoidedMatched = attrs.avoidForTraits.find(
+      (t) =>
+        traits.traits.has(t) &&
+        !ruleSignals.some((r) => r.startsWith(`${t}_`))
+    );
+    if (avoidedMatched && !ruleSignals.some((r) => r.includes('caution'))) {
+      ruleSignals.push(`avoid_trait_${avoidedMatched}`);
+      influences.push({
+        metric: 'Style caution',
+        value: avoidedMatched.replace('_', ' '),
+        impact: 'caution',
+        note: 'Listed as a silhouette trade-off for this detected proportion trait.',
+      });
+    }
+
+    appendExcludedGuard(influences, traits.excludedGroups);
   } else {
     influences.push({
       metric: 'Reference mode',
@@ -391,7 +556,6 @@ function scoreHairstyle(
     });
   }
 
-  // Genuine user preference adjustments (always active!)
   if (prefs.hairLength !== 'any') {
     if (item.length.toLowerCase() === prefs.hairLength) {
       score += 14;
@@ -442,43 +606,40 @@ function scoreHairstyle(
     score -= 5;
   }
 
-  if (prefs.styleDirection && prefs.styleDirection !== 'all') {
-    if (item.styleDirections.includes(prefs.styleDirection)) {
-      score += 7;
-      prefNotes.push(`Matches your ${prefs.styleDirection} style direction preference.`);
-      ruleSignals.push('pref_direction_match');
-    } else {
-      score -= 4;
-      prefNotes.push('Still shown for open exploration across all style directions.');
-      ruleSignals.push('pref_direction_offset');
-    }
-  }
-
   const finalScore = analysis
     ? dampForConfidence(score, analysis)
     : Math.round(clamp(score, 26, 94));
 
-  const whyItSuits =
-    analysis && whyParts.length > 0
-      ? `${item.whyItWorks} For your measurements, it specifically ${whyParts.join(' and ')}.`
-      : item.whyItWorks;
+  const whyItSuits = buildMeasurementExplanation(
+    item.whyItWorks,
+    analysis,
+    affinity,
+    item.bestFor,
+    whyParts
+  );
 
   return {
-    category: 'hairstyle',
-    item,
-    compatibilityScore: finalScore,
-    rank: 0,
-    matchTier: matchTierFromScore(finalScore),
-    whyItSuits,
-    influencedBy: influences.slice(0, 4),
-    expectedEffect: `${attrs.silhouetteGuidance} Goal alignment: ${goalLabel(
-      attrs.effects[0]
-    )}.`,
-    potentialDisadvantages: disadvantages.slice(0, 3),
-    preferenceFitNotes: prefNotes,
-    explanationMeta: {
-      source: 'deterministic_rules_v1',
-      ruleSignals,
+    entry: {
+      category: 'hairstyle',
+      item,
+      compatibilityScore: finalScore,
+      rank: 0,
+      matchTier: matchTierFromScore(finalScore),
+      whyItSuits,
+      influencedBy: influences.slice(0, 4),
+      expectedEffect: `${attrs.silhouetteGuidance} Goal alignment: ${goalLabel(
+        attrs.effects[0]
+      )}.`,
+      potentialDisadvantages: disadvantages.slice(0, 3),
+      preferenceFitNotes: prefNotes,
+      explanationMeta: {
+        source: 'deterministic_rules_v1',
+        ruleSignals,
+      },
+    },
+    meta: {
+      isPrimaryMatch: affinity?.isPrimaryMatch ?? false,
+      bestAffinity: affinity?.bestAffinity ?? 0,
     },
   };
 }
@@ -491,20 +652,27 @@ function scoreEyewear(
   item: EyewearRecommendation,
   analysis: FaceAnalysisResult | null,
   traits: DerivedTraitProfile,
-  prefs: StylingPreferences
-): ScoredRecommendation<EyewearRecommendation, 'eyewear'> {
+  prefs: StylingPreferences,
+  unreliable: Set<UnreliableMeasurementNote['id']>
+): RankedEntry<EyewearRecommendation, 'eyewear'> {
   const attrs = EYEWEAR_ATTRIBUTES[item.id];
   const influences: RecommendationInfluence[] = [];
   const prefNotes: string[] = [];
   const disadvantages = [...attrs.potentialDisadvantages];
   const ruleSignals: string[] = [];
+  const angleOk =
+    !unreliable.has('lower_face_contour_angle') &&
+    !unreliable.has('jaw_width') &&
+    !unreliable.has('cheekbone_width');
+  const chinOk = !unreliable.has('chin_taper') && !unreliable.has('jaw_width');
 
   let score = 68;
   const whyParts: string[] = [];
+  let affinity: ReturnType<typeof computeShapeAffinityBase> | null = null;
 
   if (analysis) {
     const m = analysis.measurements;
-    const affinity = computeShapeAffinityBase(analysis, item.bestFor);
+    affinity = computeShapeAffinityBase(analysis, item.bestFor);
     score = affinity.base;
 
     if (affinity.matchedShapes.length > 0) {
@@ -523,6 +691,7 @@ function scoreEyewear(
         impact: 'caution',
         note: `More traditionally suited to ${item.bestFor.map((s) => FACE_SHAPE_MAP[s].name).join(', ')} profiles.`,
       });
+      ruleSignals.push('shape_affinity_gap');
     }
 
     if (traits.traits.has('compact_face')) {
@@ -534,7 +703,8 @@ function scoreEyewear(
           impact: 'positive',
           note: 'Crisp frame lines provide structure against softer midface curves.',
         });
-        whyParts.push('introduces clean angular contrast');
+        whyParts.push(`adds angular contrast (H÷W ${m.faceHeightToWidthRatio})`);
+        ruleSignals.push('compact_face_angular');
       } else {
         score -= 10;
         influences.push({
@@ -544,28 +714,32 @@ function scoreEyewear(
           note: 'Rounded lenses mirror circular curves instead of defining edges.',
         });
         disadvantages.unshift('Rounded lens curves can reinforce cheek fullness on compact faces.');
+        ruleSignals.push('compact_face_caution');
       }
     }
 
     if (traits.traits.has('wide_jaw')) {
+      const jawVal = jawProfileValue(m, angleOk);
       if (attrs.angularity === 'soft') {
         score += 10;
         influences.push({
           metric: 'Jaw ÷ Cheek',
-          value: jawProfileValue(m),
+          value: jawVal,
           impact: 'positive',
           note: 'Curved rims soften pronounced mandibular angles effortlessly.',
         });
-        whyParts.push('softens a defined jaw angle');
+        whyParts.push(`softens defined jaw lines (JW÷CB ${jawVal})`);
+        ruleSignals.push('wide_jaw_soft');
       } else if (item.shape === 'rectangular') {
         score -= 12;
         influences.push({
           metric: 'Jaw ÷ Cheek',
-          value: jawProfileValue(m),
+          value: jawVal,
           impact: 'caution',
           note: 'Flat rectangular lower edges echo strong jaw corners.',
         });
         disadvantages.unshift('Sharp rectangular bottoms may emphasize squareness across the jaw.');
+        ruleSignals.push('wide_jaw_caution');
       }
     }
 
@@ -578,9 +752,11 @@ function scoreEyewear(
           impact: 'positive',
           note: 'Deeper lenses or a weighted browline divide taller vertical space cleanly.',
         });
-        whyParts.push('adds midface depth to balance length');
+        whyParts.push(`balances vertical length (H÷W ${m.faceHeightToWidthRatio})`);
+        ruleSignals.push('long_face_depth');
       } else if (attrs.lensDepth === 'shallow') {
         score -= 7;
+        ruleSignals.push('long_face_caution');
       }
     }
 
@@ -594,6 +770,7 @@ function scoreEyewear(
           note: 'Top-heavy or flared corners amplify upper-third width.',
         });
         disadvantages.unshift('Draws extra emphasis toward a wider forehead line.');
+        ruleSignals.push('wide_forehead_caution');
       } else if (attrs.upperWeight === 'light') {
         score += 8;
         influences.push({
@@ -602,7 +779,8 @@ function scoreEyewear(
           impact: 'positive',
           note: 'Lighter slim rims keep the upper third calm and balanced.',
         });
-        whyParts.push('keeps upper forehead weight understated');
+        whyParts.push(`keeps upper weight light (FH÷JW ${m.foreheadToJawRatio})`);
+        ruleSignals.push('wide_forehead_light');
       }
     }
 
@@ -614,18 +792,37 @@ function scoreEyewear(
         impact: 'positive',
         note: 'Gentle upper rim lift broadens narrower temples visually.',
       });
-      whyParts.push('adds subtle upper temple width');
+      whyParts.push(`adds upper temple width (FH÷CB ${m.foreheadToCheekboneRatio})`);
+      ruleSignals.push('narrow_brow_balance');
     }
 
     if (traits.traits.has('narrow_chin') && attrs.lensDepth === 'deep' && attrs.angularity === 'soft') {
       score += 6;
       influences.push({
-        metric: 'Chin taper',
-        value: String(m.chinTaperRatio),
+        metric: chinOk ? 'Chin taper' : 'Jaw ÷ Cheek',
+        value: chinOk ? String(m.chinTaperRatio) : String(m.jawToCheekboneRatio),
         impact: 'positive',
         note: 'Soft lower lens curve complements a slender lower third.',
       });
+      whyParts.push(`softens a slender lower third (${chinOk ? `taper ${m.chinTaperRatio}` : `JW÷CB ${m.jawToCheekboneRatio}`})`);
     }
+
+    const avoidedMatched = attrs.avoidForTraits.find(
+      (t) =>
+        traits.traits.has(t) &&
+        !ruleSignals.some((r) => r.startsWith(`${t}_`))
+    );
+    if (avoidedMatched && !ruleSignals.some((r) => r.includes('caution'))) {
+      ruleSignals.push(`avoid_trait_${avoidedMatched}`);
+      influences.push({
+        metric: 'Frame caution',
+        value: avoidedMatched.replace('_', ' '),
+        impact: 'caution',
+        note: 'Listed as a proportion trade-off for this detected facial trait.',
+      });
+    }
+
+    appendExcludedGuard(influences, traits.excludedGroups);
   } else {
     influences.push({
       metric: 'Reference mode',
@@ -643,41 +840,38 @@ function scoreEyewear(
     score -= 6;
   }
 
-  if (prefs.styleDirection && prefs.styleDirection !== 'all') {
-    if (item.styleDirections.includes(prefs.styleDirection)) {
-      score += 7;
-      prefNotes.push(`Matches your ${prefs.styleDirection} style direction preference.`);
-      ruleSignals.push('pref_direction_match');
-    } else {
-      score -= 4;
-      prefNotes.push('Still shown for open exploration across all style directions.');
-      ruleSignals.push('pref_direction_offset');
-    }
-  }
-
   const finalScore = analysis
     ? dampForConfidence(score, analysis)
     : Math.round(clamp(score, 26, 94));
 
-  const whyItSuits =
-    analysis && whyParts.length > 0
-      ? `${item.geometryNote} Based on your landmarks, this frame ${whyParts.join(' and ')}.`
-      : item.geometryNote;
+  const whyItSuits = buildMeasurementExplanation(
+    item.geometryNote,
+    analysis,
+    affinity,
+    item.bestFor,
+    whyParts
+  );
 
   return {
-    category: 'eyewear',
-    item,
-    compatibilityScore: finalScore,
-    rank: 0,
-    matchTier: matchTierFromScore(finalScore),
-    whyItSuits,
-    influencedBy: influences.slice(0, 4),
-    expectedEffect: `${attrs.widthBalanceGuidance} ${attrs.proportionGuidance}`,
-    potentialDisadvantages: disadvantages.slice(0, 3),
-    preferenceFitNotes: prefNotes,
-    explanationMeta: {
-      source: 'deterministic_rules_v1',
-      ruleSignals,
+    entry: {
+      category: 'eyewear',
+      item,
+      compatibilityScore: finalScore,
+      rank: 0,
+      matchTier: matchTierFromScore(finalScore),
+      whyItSuits,
+      influencedBy: influences.slice(0, 4),
+      expectedEffect: `${attrs.widthBalanceGuidance} ${attrs.proportionGuidance}`,
+      potentialDisadvantages: disadvantages.slice(0, 3),
+      preferenceFitNotes: prefNotes,
+      explanationMeta: {
+        source: 'deterministic_rules_v1',
+        ruleSignals,
+      },
+    },
+    meta: {
+      isPrimaryMatch: affinity?.isPrimaryMatch ?? false,
+      bestAffinity: affinity?.bestAffinity ?? 0,
     },
   };
 }
@@ -690,20 +884,30 @@ function scoreBeard(
   item: BeardRecommendation,
   analysis: FaceAnalysisResult | null,
   traits: DerivedTraitProfile,
-  prefs: StylingPreferences
-): ScoredRecommendation<BeardRecommendation, 'beard'> {
+  prefs: StylingPreferences,
+  unreliable: Set<UnreliableMeasurementNote['id']>
+): RankedEntry<BeardRecommendation, 'beard'> {
   const attrs = BEARD_ATTRIBUTES[item.id];
   const influences: RecommendationInfluence[] = [];
   const prefNotes: string[] = [];
   const disadvantages = [...attrs.potentialDisadvantages];
   const ruleSignals: string[] = [];
+  const angleOk =
+    !unreliable.has('lower_face_contour_angle') &&
+    !unreliable.has('jaw_width') &&
+    !unreliable.has('cheekbone_width');
+  const fhJawOk =
+    !unreliable.has('forehead_width') &&
+    !unreliable.has('jaw_width') &&
+    !unreliable.has('cheekbone_width');
 
   let score = 68;
   const whyParts: string[] = [];
+  let affinity: ReturnType<typeof computeShapeAffinityBase> | null = null;
 
   if (analysis) {
     const m = analysis.measurements;
-    const affinity = computeShapeAffinityBase(analysis, item.bestFor);
+    affinity = computeShapeAffinityBase(analysis, item.bestFor);
     score = affinity.base;
 
     if (affinity.matchedShapes.length > 0) {
@@ -722,6 +926,7 @@ function scoreBeard(
         impact: 'caution',
         note: `Better suited to ${item.bestFor.map((s) => FACE_SHAPE_MAP[s].name).join(', ')} profiles.`,
       });
+      ruleSignals.push('shape_affinity_gap');
     }
 
     if (traits.traits.has('compact_face')) {
@@ -733,7 +938,8 @@ function scoreBeard(
           impact: 'positive',
           note: 'Tapered cheeks plus subtle chin length add clean vertical definition.',
         });
-        whyParts.push('creates vertical definition at the chin');
+        whyParts.push(`creates vertical chin length (H÷W ${m.faceHeightToWidthRatio})`);
+        ruleSignals.push('compact_face_lengthen');
       } else if (attrs.sideFullness === 'full') {
         score -= 11;
         influences.push({
@@ -743,6 +949,7 @@ function scoreBeard(
           note: 'Full cheek density widens compact midfaces.',
         });
         disadvantages.unshift('Side fullness can visually shorten and widen compact proportions.');
+        ruleSignals.push('compact_face_caution');
       }
     }
 
@@ -755,7 +962,8 @@ function scoreBeard(
           impact: 'positive',
           note: 'Squared short chin length avoids adding extra vertical drop.',
         });
-        whyParts.push('prevents adding extra facial length');
+        whyParts.push(`avoids extra vertical length (H÷W ${m.faceHeightToWidthRatio})`);
+        ruleSignals.push('long_face_balance');
       } else if (attrs.chinProjection === 'strong') {
         score -= 13;
         influences.push({
@@ -765,6 +973,7 @@ function scoreBeard(
           note: 'Pointed chin length exaggerates taller vertical proportions.',
         });
         disadvantages.unshift('Extra chin drop accentuates vertical elongation.');
+        ruleSignals.push('long_face_caution');
       }
     }
 
@@ -773,17 +982,25 @@ function scoreBeard(
         score += 9;
         influences.push({
           metric:
-            m.lowerFaceContourAngleDeg !== null ? 'Lower-face contour angle' : 'Jaw ÷ Cheek',
+            angleOk && m.lowerFaceContourAngleDeg !== null
+              ? 'Lower-face contour angle'
+              : 'Jaw ÷ Cheek',
           value:
-            m.lowerFaceContourAngleDeg !== null
+            angleOk && m.lowerFaceContourAngleDeg !== null
               ? `~${m.lowerFaceContourAngleDeg}°`
               : String(m.jawToCheekboneRatio),
           impact: 'positive',
           note: 'Softly rounded bottom lines temper pronounced jaw corners.',
         });
-        whyParts.push('softens crisp mandibular corners');
+        whyParts.push(
+          angleOk && m.lowerFaceContourAngleDeg !== null
+            ? `softens jaw angles (~${m.lowerFaceContourAngleDeg}°)`
+            : `softens a broad jawline (JW÷CB ${m.jawToCheekboneRatio})`
+        );
+        ruleSignals.push('wide_jaw_soften');
       } else if (attrs.sideFullness === 'full') {
         score -= 9;
+        ruleSignals.push('wide_jaw_caution');
       }
     }
 
@@ -791,12 +1008,17 @@ function scoreBeard(
       if (attrs.lengthCategory === 'full' || attrs.sideFullness === 'full') {
         score += 10;
         influences.push({
-          metric: 'Forehead ÷ Jaw',
-          value: String(m.foreheadToJawRatio),
+          metric: fhJawOk ? 'Forehead ÷ Jaw' : 'Jaw ÷ Cheek',
+          value: fhJawOk ? String(m.foreheadToJawRatio) : String(m.jawToCheekboneRatio),
           impact: 'positive',
-          note: 'Lower-jaw fullness builds counterweight beneath a wider brow.',
+          note: 'Lower-jaw fullness builds counterweight beneath a wider brow or tapered chin.',
         });
-        whyParts.push('adds lower-third weight to balance your brow');
+        whyParts.push(
+          fhJawOk
+            ? `balances brow-to-jaw span (FH÷JW ${m.foreheadToJawRatio})`
+            : `builds lower-third balance (JW÷CB ${m.jawToCheekboneRatio})`
+        );
+        ruleSignals.push('lower_third_balance');
       } else if (attrs.lengthCategory === 'stubble') {
         score -= 5;
       }
@@ -810,7 +1032,25 @@ function scoreBeard(
         impact: 'caution',
         note: 'Keeping chin length shorter helps maintain vertical third harmony.',
       });
+      ruleSignals.push('tall_lower_third_caution');
     }
+
+    const avoidedMatched = attrs.avoidForTraits.find(
+      (t) =>
+        traits.traits.has(t) &&
+        !ruleSignals.some((r) => r.startsWith(`${t}_`))
+    );
+    if (avoidedMatched && !ruleSignals.some((r) => r.includes('caution'))) {
+      ruleSignals.push(`avoid_trait_${avoidedMatched}`);
+      influences.push({
+        metric: 'Trim caution',
+        value: avoidedMatched.replace('_', ' '),
+        impact: 'caution',
+        note: 'Listed as a proportion trade-off for this detected facial trait.',
+      });
+    }
+
+    appendExcludedGuard(influences, traits.excludedGroups);
   } else {
     influences.push({
       metric: 'Reference mode',
@@ -820,7 +1060,6 @@ function scoreBeard(
     });
   }
 
-  // Beard length preference
   if (prefs.beardPreference !== 'open' && prefs.beardPreference !== 'clean') {
     if (attrs.lengthCategory === prefs.beardPreference) {
       score += 14;
@@ -861,44 +1100,75 @@ function scoreBeard(
     ? dampForConfidence(score, analysis)
     : Math.round(clamp(score, 26, 94));
 
-  const whyItSuits =
-    analysis && whyParts.length > 0
-      ? `${item.balanceEffect} With your landmarks, it ${whyParts.join(' and ')}.`
-      : item.balanceEffect;
+  const whyItSuits = buildMeasurementExplanation(
+    item.balanceEffect,
+    analysis,
+    affinity,
+    item.bestFor,
+    whyParts
+  );
 
   return {
-    category: 'beard',
-    item,
-    compatibilityScore: finalScore,
-    rank: 0,
-    matchTier: matchTierFromScore(finalScore),
-    whyItSuits,
-    influencedBy: influences.slice(0, 4),
-    expectedEffect: `${attrs.jawEnhancement} Chin: ${attrs.chinCoverage} Cheeks: ${attrs.cheekCoverage}`,
-    potentialDisadvantages: disadvantages.slice(0, 3),
-    preferenceFitNotes: prefNotes,
-    explanationMeta: {
-      source: 'deterministic_rules_v1',
-      ruleSignals,
+    entry: {
+      category: 'beard',
+      item,
+      compatibilityScore: finalScore,
+      rank: 0,
+      matchTier: matchTierFromScore(finalScore),
+      whyItSuits,
+      influencedBy: influences.slice(0, 4),
+      expectedEffect: `${attrs.jawEnhancement} Chin: ${attrs.chinCoverage} Cheeks: ${attrs.cheekCoverage}`,
+      potentialDisadvantages: disadvantages.slice(0, 3),
+      preferenceFitNotes: prefNotes,
+      explanationMeta: {
+        source: 'deterministic_rules_v1',
+        ruleSignals,
+      },
+    },
+    meta: {
+      isPrimaryMatch: affinity?.isPrimaryMatch ?? false,
+      bestAffinity: affinity?.bestAffinity ?? 0,
     },
   };
 }
 
-function rankList<T, C extends 'hairstyle' | 'eyewear' | 'beard'>(
-  items: ScoredRecommendation<T, C>[]
+function rankList<T extends { id: string }, C extends 'hairstyle' | 'eyewear' | 'beard'>(
+  items: RankedEntry<T, C>[]
 ): ScoredRecommendation<T, C>[] {
   return [...items]
     .sort((a, b) => {
-      if (b.compatibilityScore !== a.compatibilityScore) {
-        return b.compatibilityScore - a.compatibilityScore;
+      if (b.entry.compatibilityScore !== a.entry.compatibilityScore) {
+        return b.entry.compatibilityScore - a.entry.compatibilityScore;
       }
-      // Deterministic tie-breaker: prefer items with explicit preference matches
-      const aPref = a.preferenceFitNotes.filter((n) => n.startsWith('Matches') || n.startsWith('Works') || n.startsWith('Aligns') || n.startsWith('Fits')).length;
-      const bPref = b.preferenceFitNotes.filter((n) => n.startsWith('Matches') || n.startsWith('Works') || n.startsWith('Aligns') || n.startsWith('Fits')).length;
+      if (a.meta.isPrimaryMatch !== b.meta.isPrimaryMatch) {
+        return a.meta.isPrimaryMatch ? -1 : 1;
+      }
+      if (b.meta.bestAffinity !== a.meta.bestAffinity) {
+        return b.meta.bestAffinity - a.meta.bestAffinity;
+      }
+      const aCaution = a.entry.influencedBy.filter((i) => i.impact === 'caution').length;
+      const bCaution = b.entry.influencedBy.filter((i) => i.impact === 'caution').length;
+      if (aCaution !== bCaution) return aCaution - bCaution;
+
+      const aPref = a.entry.preferenceFitNotes.filter(
+        (n) =>
+          n.startsWith('Matches') ||
+          n.startsWith('Works') ||
+          n.startsWith('Aligns') ||
+          n.startsWith('Fits')
+      ).length;
+      const bPref = b.entry.preferenceFitNotes.filter(
+        (n) =>
+          n.startsWith('Matches') ||
+          n.startsWith('Works') ||
+          n.startsWith('Aligns') ||
+          n.startsWith('Fits')
+      ).length;
       if (bPref !== aPref) return bPref - aPref;
-      return 0;
+
+      return a.entry.item.id.localeCompare(b.entry.item.id);
     })
-    .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
+    .map(({ entry }, idx) => ({ ...entry, rank: idx + 1 }));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -908,7 +1178,8 @@ function rankList<T, C extends 'hairstyle' | 'eyewear' | 'beard'>(
 function buildHairstyleStrategy(
   traits: Set<FacialTrait>,
   analysis: FaceAnalysisResult | null,
-  prefs: StylingPreferences
+  prefs: StylingPreferences,
+  unreliable: Set<UnreliableMeasurementNote['id']>
 ): HairstyleStrategy {
   if (!analysis) {
     return {
@@ -920,11 +1191,17 @@ function buildHairstyleStrategy(
   }
 
   const m = analysis.measurements;
+  const thirdsOk = !unreliable.has('vertical_thirds');
+  const fringeDetails: string[] = [];
+  if (thirdsOk) fringeDetails.push(`${Math.round(m.verticalThirds.upper)}% upper third`);
+  if (traits.has('wide_forehead')) fringeDetails.push(`FH÷JW ${m.foreheadToJawRatio}`);
+  if (traits.has('long_face')) fringeDetails.push(`H÷W ${m.faceHeightToWidthRatio}`);
+
   const fringe = traits.has('tall_upper_third') || traits.has('long_face') || traits.has('wide_forehead')
-    ? `Light curtain or feathered brow-skimming fringe recommended to soften the upper third (${Math.round(m.verticalThirds.upper)}% measured, FH÷JW ${m.foreheadToJawRatio}).`
+    ? `Light curtain or feathered brow-skimming fringe recommended to soften the upper third${fringeDetails.length > 0 ? ` (${fringeDetails.join(', ')})` : ''}.`
     : traits.has('compact_face')
       ? `Open forehead or diagonal side-swept pieces preferred over heavy straight-across bangs (keeps H÷W ${m.faceHeightToWidthRatio} visually open).`
-      : `Optional long cheek-grazing pieces work nicely without requiring heavy blunt bangs (H÷W ${m.faceHeightToWidthRatio}).`;
+      : 'Optional long cheek-grazing pieces work nicely without requiring heavy blunt bangs.';
 
   const parting = traits.has('wide_jaw') || traits.has('compact_face')
     ? 'Slight off-center or crisp side part introduces subtle asymmetry to break horizontal weight.'
@@ -955,9 +1232,16 @@ function buildHairstyleStrategy(
 function buildEyewearStrategy(
   traits: Set<FacialTrait>,
   analysis: FaceAnalysisResult | null,
-  rankedFrames: ScoredRecommendation<EyewearRecommendation, 'eyewear'>[]
+  rankedFrames: ScoredRecommendation<EyewearRecommendation, 'eyewear'>[],
+  unreliable: Set<UnreliableMeasurementNote['id']>
 ): EyewearStrategy {
-  const recommendedShapes = rankedFrames.slice(0, 3).map((r) => r.item.name);
+  const recommendedShapes = (
+    analysis
+      ? rankedFrames.filter((r) => r.compatibilityScore >= RECOMMENDED_SCORE_THRESHOLD)
+      : rankedFrames
+  )
+    .slice(0, 3)
+    .map((r) => r.item.name);
   if (!analysis) {
     return {
       recommendedShapes,
@@ -968,11 +1252,14 @@ function buildEyewearStrategy(
   }
 
   const m = analysis.measurements;
+  const thirdsOk = !unreliable.has('vertical_thirds');
   const proportionRule = traits.has('long_face')
     ? `Select medium-to-deep lenses (38–46 mm) to divide vertical length cleanly (H÷W ${m.faceHeightToWidthRatio}).`
     : traits.has('compact_face')
       ? `Choose moderate lens depth with crisp top edges to lend subtle structure (H÷W ${m.faceHeightToWidthRatio}).`
-      : `Balanced medium lens depth aligns cleanly with your measured middle third (${Math.round(m.verticalThirds.middle)}%).`;
+      : thirdsOk
+        ? `Balanced medium lens depth aligns cleanly with your measured middle third (${Math.round(m.verticalThirds.middle)}%).`
+        : 'Balanced medium lens depth keeps the frame proportional between brow and cheekbone.';
 
   const widthBalance = traits.has('narrow_brow')
     ? `Subtly wider upper corners (2–4 mm past cheekbones) help open narrow temples (FH÷CB ${m.foreheadToCheekboneRatio}).`
@@ -990,12 +1277,21 @@ function buildEyewearStrategy(
 function buildBeardStrategy(
   traits: Set<FacialTrait>,
   analysis: FaceAnalysisResult | null,
-  prefs: StylingPreferences
+  prefs: StylingPreferences,
+  unreliable: Set<UnreliableMeasurementNote['id']>
 ): BeardStrategy {
+  const angleOk =
+    !unreliable.has('lower_face_contour_angle') &&
+    !unreliable.has('jaw_width') &&
+    !unreliable.has('cheekbone_width');
+  const fhJawOk =
+    !unreliable.has('forehead_width') &&
+    !unreliable.has('jaw_width') &&
+    !unreliable.has('cheekbone_width');
   const cleanShavenNote =
     prefs.beardPreference === 'clean'
       ? analysis
-        ? `Clean-shaven wears cleanly with your measured lower-face contour angle${contourAngleText(analysis.measurements)}. Keep skincare matte along the mandible to preserve natural bone-structure definition.`
+        ? `Clean-shaven wears cleanly with your measured lower-face contour angle${contourAngleText(analysis.measurements, angleOk)}. Keep skincare matte along the mandible to preserve natural bone-structure definition.`
         : 'Clean-shaven highlights natural jaw and chin lines directly; explore the ranked styles below only if you decide to grow facial hair later.'
       : undefined;
 
@@ -1014,7 +1310,7 @@ function buildBeardStrategy(
     return {
       recommendedDirection: 'Tapered sides with modest chin projection to lengthen compact contours.',
       lengthRange: '4–6 mm sides · 8–11 mm chin',
-      jawlineEnhancement: `Carve clean diagonal cheek lines to sharpen a softer jaw curve${contourAngleText(m)}.`,
+      jawlineEnhancement: `Carve clean diagonal cheek lines to sharpen a softer jaw curve${contourAngleText(m, angleOk)}.`,
       chinAndCheekCoverage: 'Keep outer cheeks trimmed leaner than the chin tip so width stays controlled.',
       cleanShavenNote,
     };
@@ -1032,7 +1328,9 @@ function buildBeardStrategy(
     return {
       recommendedDirection: 'Slightly fuller lower-jaw coverage to balance a broader forehead or tapered chin.',
       lengthRange: '7–14 mm lower jaw · tapered upper cheek',
-      jawlineEnhancement: `Adds calm visual counterweight to the lower third (FH÷JW ${m.foreheadToJawRatio}).`,
+      jawlineEnhancement: fhJawOk
+        ? `Adds calm visual counterweight to the lower third (FH÷JW ${m.foreheadToJawRatio}).`
+        : 'Adds calm visual counterweight along the lower third.',
       chinAndCheekCoverage: 'Keep upper cheeks modest while leaving fuller length along jaw corners and chin.',
       cleanShavenNote,
     };
@@ -1041,7 +1339,7 @@ function buildBeardStrategy(
     return {
       recommendedDirection: 'Softly rounded light beard or refined stubble to smooth crisp mandibular angles.',
       lengthRange: '3–8 mm',
-      jawlineEnhancement: `Round outer corner fades gently with scissors rather than razor-sharp corners${contourAngleText(m)}.`,
+      jawlineEnhancement: `Round outer corner fades gently with scissors rather than razor-sharp corners${contourAngleText(m, angleOk)}.`,
       chinAndCheekCoverage: 'Light even cheek coverage blended cleanly beneath the ear.',
       cleanShavenNote,
     };
@@ -1050,7 +1348,10 @@ function buildBeardStrategy(
   return {
     recommendedDirection: 'Clean proportional stubble or uniform short trim highlighting natural symmetry.',
     lengthRange: '3–7 mm',
-    jawlineEnhancement: `Follow your existing jaw line cleanly without excessive cheek or chin bulk (JW÷CB ${m.jawToCheekboneRatio}).`,
+    jawlineEnhancement:
+      !unreliable.has('jaw_width') && !unreliable.has('cheekbone_width')
+        ? `Follow your existing jaw line cleanly without excessive cheek or chin bulk (JW÷CB ${m.jawToCheekboneRatio}).`
+        : 'Follow your existing jaw line cleanly without excessive cheek or chin bulk.',
     chinAndCheekCoverage: 'Balanced cheek-to-chin density keeps vertical thirds steady.',
     cleanShavenNote,
   };
@@ -1066,14 +1367,14 @@ export function generatePersonalizedStylingPlan(
 ): PersonalizedStylingPlan {
   const realAnalysis = analysis ?? null;
   const hasPrimaryShape = Boolean(realAnalysis?.primaryShape);
-  // Without a supportable leading shape, fall back to general profiles rather than shape claims.
   const shapeAnalysis = hasPrimaryShape ? realAnalysis : null;
+  const unreliable = getUnreliableSet(shapeAnalysis);
   const primaryShapeName = realAnalysis?.primaryShape
     ? FACE_SHAPE_MAP[realAnalysis.primaryShape].name
     : null;
-  const traits = shapeAnalysis
-    ? extractFacialTraits(shapeAnalysis.measurements)
-    : { traits: new Set<FacialTrait>(), labels: ['Awaiting facial analysis'] };
+  const traits: DerivedTraitProfile = shapeAnalysis
+    ? extractFacialTraits(shapeAnalysis.measurements, unreliable)
+    : { traits: new Set<FacialTrait>(), labels: ['Awaiting facial analysis'], excludedGroups: [] };
 
   const mode: PersonalizedStylingPlan['mode'] = !shapeAnalysis
     ? 'reference'
@@ -1100,32 +1401,50 @@ export function generatePersonalizedStylingPlan(
         : `Ranked deterministically from your real MediaPipe measurements (${realAnalysis.measurements.landmarksCount} landmarks, ${primaryShapeName}${realAnalysis.secondaryShape ? ` + ${FACE_SHAPE_MAP[realAnalysis.secondaryShape].name}` : ''}). Shape scores and compatibility indices express relative geometric compatibility, not probabilities or validated scientific accuracy.`;
 
   const hairstyles = rankList(
-    HAIRSTYLE_RECOMMENDATIONS.map((item) => scoreHairstyle(item, shapeAnalysis, traits, preferences))
+    HAIRSTYLE_RECOMMENDATIONS.map((item) =>
+      scoreHairstyle(item, shapeAnalysis, traits, preferences, unreliable)
+    )
   );
   const eyewear = rankList(
-    EYEWEAR_RECOMMENDATIONS.map((item) => scoreEyewear(item, shapeAnalysis, traits, preferences))
+    EYEWEAR_RECOMMENDATIONS.map((item) =>
+      scoreEyewear(item, shapeAnalysis, traits, preferences, unreliable)
+    )
   );
   const beards = rankList(
-    BEARD_RECOMMENDATIONS.map((item) => scoreBeard(item, shapeAnalysis, traits, preferences))
+    BEARD_RECOMMENDATIONS.map((item) =>
+      scoreBeard(item, shapeAnalysis, traits, preferences, unreliable)
+    )
   );
 
-  // Styles to consider avoiding: surface up to 2 lowest-scoring items with caution signals
+  // Styles to approach with care: items below the Good-fit threshold or flagged with caution
   const avoidHairstyles = shapeAnalysis
     ? [...hairstyles]
         .reverse()
-        .filter((s) => s.compatibilityScore < 66 || s.explanationMeta.ruleSignals.some((r) => r.includes('caution')))
+        .filter(
+          (s) =>
+            s.compatibilityScore < RECOMMENDED_SCORE_THRESHOLD ||
+            s.explanationMeta.ruleSignals.some((r) => r.includes('caution'))
+        )
         .slice(0, 2)
     : [];
   const avoidEyewear = shapeAnalysis
     ? [...eyewear]
         .reverse()
-        .filter((s) => s.compatibilityScore < 65 || s.influencedBy.some((inf) => inf.impact === 'caution'))
+        .filter(
+          (s) =>
+            s.compatibilityScore < RECOMMENDED_SCORE_THRESHOLD ||
+            s.influencedBy.some((inf) => inf.impact === 'caution')
+        )
         .slice(0, 2)
     : [];
   const avoidBeards = shapeAnalysis
     ? [...beards]
         .reverse()
-        .filter((s) => s.compatibilityScore < 65 || s.influencedBy.some((inf) => inf.impact === 'caution'))
+        .filter(
+          (s) =>
+            s.compatibilityScore < RECOMMENDED_SCORE_THRESHOLD ||
+            s.influencedBy.some((inf) => inf.impact === 'caution')
+        )
         .slice(0, 2)
     : [];
 
@@ -1143,13 +1462,13 @@ export function generatePersonalizedStylingPlan(
       long: hairstyles.filter((h) => h.item.length === 'Long'),
     },
     avoidHairstyles,
-    hairstyleStrategy: buildHairstyleStrategy(traits.traits, shapeAnalysis, preferences),
+    hairstyleStrategy: buildHairstyleStrategy(traits.traits, shapeAnalysis, preferences, unreliable),
     eyewear,
     avoidEyewear,
-    eyewearStrategy: buildEyewearStrategy(traits.traits, shapeAnalysis, eyewear),
+    eyewearStrategy: buildEyewearStrategy(traits.traits, shapeAnalysis, eyewear, unreliable),
     beards,
     avoidBeards,
-    beardStrategy: buildBeardStrategy(traits.traits, shapeAnalysis, preferences),
+    beardStrategy: buildBeardStrategy(traits.traits, shapeAnalysis, preferences, unreliable),
     futureLlmContext: {
       hasRealAnalysis: Boolean(realAnalysis),
       ratios: realAnalysis

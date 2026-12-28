@@ -150,19 +150,8 @@ export function HomeShapeDiscovery() {
       </div>
 
       {/* Showcase Card */}
-      <div className="relative overflow-hidden rounded-[20px] bg-[var(--shape-card-bg)] border border-[var(--border)] p-5 sm:p-8 lg:p-12 shadow-[var(--plate-shadow)]">
-        {/* Subtle decorative drafting arc on bottom-right corner */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 400 260"
-          fill="none"
-          className="pointer-events-none absolute -right-12 -bottom-16 w-[360px] h-[240px] opacity-25"
-        >
-          <circle cx="320" cy="240" r="190" stroke="var(--accent)" strokeWidth="0.9" />
-          <circle cx="320" cy="240" r="240" stroke="var(--accent)" strokeWidth="0.7" strokeDasharray="3 6" />
-        </svg>
-
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-8 lg:gap-12 items-center">
+      <div className="relative overflow-hidden rounded-[22px] bg-[var(--shape-card-bg)] border border-[var(--border)] p-5 sm:p-8 lg:p-10">
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-8 lg:gap-10 items-center">
           {/* Left: Real Studio Portrait with Optional Proportion Diagram Toggle */}
           <div className="md:col-span-5 space-y-3">
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[16px] border border-[var(--border)] bg-[var(--surface)]">

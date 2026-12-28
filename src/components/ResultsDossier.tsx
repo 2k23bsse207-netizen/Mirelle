@@ -12,8 +12,14 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import {
+  AnalysisMeasurementsBoard,
+  AnalysisQualityStrip,
+  AnalysisShapeComparison,
+} from '@/components/AnalysisReportPanels';
 import { CatalogPhoto } from '@/components/CatalogPhoto';
 import { Disclosure } from '@/components/Disclosure';
+import { FaceAnalyzerGuide } from '@/components/FaceAnalyzerGuide';
 import { CaliperRule, ContourProfileMark, ViewportBrackets } from '@/components/FacialGeometryArtwork';
 import { PortraitAnalysisViewer } from '@/components/PortraitAnalysisViewer';
 import { FrameSilhouette } from '@/components/FaceShapeDiagram';
@@ -28,10 +34,20 @@ import { StylingPreferencesBar } from '@/components/StylingPreferencesBar';
 import { usePortrait } from '@/context/PortraitContext';
 import { BEARD_MEDIA, EYEWEAR_MEDIA, HAIRSTYLE_MEDIA } from '@/data/catalogMedia';
 import { FACE_SHAPE_MAP } from '@/data/faceShapes';
+import { RECOMMENDED_SCORE_THRESHOLD } from '@/lib/recommendationEngine';
+import {
+  getAudienceBadgeLabel,
+  groupByAudience,
+  splitRecommendedAndExplore,
+} from '@/lib/styleGrouping';
 import {
   DEFAULT_STYLING_PREFERENCES,
   matchesStyleCategory,
   type AnalysisOverlayMode,
+  type BeardRecommendation,
+  type EyewearRecommendation,
+  type HairstyleRecommendation,
+  type ScoredRecommendation,
 } from '@/types/styling';
 
 export function ResultsDossier() {
@@ -55,40 +71,322 @@ export function ResultsDossier() {
 
   const hasRealAnalysis = Boolean(analysis);
 
-  // Best representative in each hair length band filtered by selected style category (never inferred from photo)
-  const shortPick = stylingPlan.hairstylesByLength.short.find((entry) =>
+  // Filter strictly by optional user-selected style category (never inferred from photo)
+  const filteredHairstyles = stylingPlan.hairstyles.filter((entry) =>
     matchesStyleCategory(entry.item.styleCategories, styleCategory)
   );
-  const mediumPick = stylingPlan.hairstylesByLength.medium.find((entry) =>
-    matchesStyleCategory(entry.item.styleCategories, styleCategory)
-  );
-  const longPick = stylingPlan.hairstylesByLength.long.find((entry) =>
-    matchesStyleCategory(entry.item.styleCategories, styleCategory)
-  );
+  const { recommended: recHairstyles, exploreMore: exploreHairstyles } =
+    splitRecommendedAndExplore(filteredHairstyles);
+
+  // Representative top compatible pick per length band (used for single-category views)
+  const shortPick = recHairstyles.find((entry) => entry.item.length === 'Short');
+  const mediumPick = recHairstyles.find((entry) => entry.item.length === 'Medium');
+  const longPick = recHairstyles.find((entry) => entry.item.length === 'Long');
   const lengthPicks = [shortPick, mediumPick, longPick].filter(
     (entry): entry is NonNullable<typeof entry> => Boolean(entry)
   );
-
-  const filteredAvoidHairstyles = stylingPlan.avoidHairstyles.filter((entry) =>
-    matchesStyleCategory(entry.item.styleCategories, styleCategory)
+  // If fewer than 3 length bands have a match, fill remaining recommended slots with other >=64 cuts
+  const singleCatHairPicks =
+    lengthPicks.length >= 3
+      ? lengthPicks
+      : [
+          ...lengthPicks,
+          ...recHairstyles.filter((e) => !lengthPicks.some((p) => p.item.id === e.item.id)),
+        ].slice(0, 3);
+  const recHairGroups = groupByAudience(recHairstyles);
+  const recHairDisplayedIds = new Set(
+    (styleCategory === 'all'
+      ? recHairGroups.flatMap((g) => g.items.slice(0, 3))
+      : singleCatHairPicks
+    ).map((e) => e.item.id)
   );
+  const showHairExplore =
+    styleCategory === 'all'
+      ? recHairstyles.length < 3
+      : singleCatHairPicks.length < 3;
+  const hairExploreItems = exploreHairstyles.slice(0, 3);
+  const hasMenLongOption =
+    styleCategory === 'men' &&
+    !filteredHairstyles.some((entry) => entry.item.length === 'Long');
+
+  const filteredAvoidHairstyles = stylingPlan.avoidHairstyles.filter(
+    (entry) =>
+      matchesStyleCategory(entry.item.styleCategories, styleCategory) &&
+      !recHairDisplayedIds.has(entry.item.id)
+  );
+
   const filteredEyewear = stylingPlan.eyewear.filter((entry) =>
     matchesStyleCategory(entry.item.styleCategories, styleCategory)
   );
-  const filteredAvoidEyewear = stylingPlan.avoidEyewear.filter((entry) =>
-    matchesStyleCategory(entry.item.styleCategories, styleCategory)
+  const { recommended: recEyewear, exploreMore: exploreEyewear } =
+    splitRecommendedAndExplore(filteredEyewear);
+  const recEyewearGroups = groupByAudience(recEyewear);
+  const recEyewearDisplayedIds = new Set(
+    (styleCategory === 'all'
+      ? recEyewearGroups.flatMap((g) => g.items.slice(0, 3))
+      : recEyewear.slice(0, 3)
+    ).map((e) => e.item.id)
   );
+  const showEyewearExplore =
+    styleCategory === 'all'
+      ? recEyewear.length < 3
+      : recEyewear.slice(0, 3).length < 3;
+  const eyewearExploreItems = exploreEyewear.slice(0, 3);
+  const filteredAvoidEyewear = stylingPlan.avoidEyewear.filter(
+    (entry) =>
+      matchesStyleCategory(entry.item.styleCategories, styleCategory) &&
+      !recEyewearDisplayedIds.has(entry.item.id)
+  );
+
   const filteredBeards = stylingPlan.beards.filter((entry) =>
     matchesStyleCategory(entry.item.styleCategories, styleCategory)
   );
-  const filteredAvoidBeards = stylingPlan.avoidBeards.filter((entry) =>
-    matchesStyleCategory(entry.item.styleCategories, styleCategory)
+  const { recommended: recBeards, exploreMore: exploreBeards } =
+    splitRecommendedAndExplore(filteredBeards);
+  const recBeardsDisplayedIds = new Set(
+    recBeards.slice(0, 3).map((e) => e.item.id)
+  );
+  const showBeardExplore = recBeards.length < 3 && exploreBeards.length > 0;
+  const beardExploreItems = exploreBeards.slice(0, 3);
+  const filteredAvoidBeards = stylingPlan.avoidBeards.filter(
+    (entry) =>
+      matchesStyleCategory(entry.item.styleCategories, styleCategory) &&
+      !recBeardsDisplayedIds.has(entry.item.id)
   );
 
-  const topHair =
-    lengthPicks.slice().sort((a, b) => b.compatibilityScore - a.compatibilityScore)[0] ?? null;
-  const topFrame = filteredEyewear[0] ?? null;
-  const topBeard = filteredBeards[0] ?? null;
+  const topHair = recHairstyles[0] ?? null;
+  const topFrame = recEyewear[0] ?? null;
+  const topBeard = recBeards[0] ?? null;
+
+  const renderHairstyleCard = (
+    entry: ScoredRecommendation<HairstyleRecommendation, 'hairstyle'>,
+    isExplore = false
+  ) => {
+    const { item: style } = entry;
+    const preferred =
+      !isExplore &&
+      preferences.hairLength !== 'any' &&
+      style.length.toLowerCase() === preferences.hairLength;
+    return (
+      <article
+        key={style.id}
+        className={`group rounded-[24px] p-5 flex flex-col justify-between gap-4 transition-all ${
+          isExplore
+            ? 'bg-[var(--background)] border border-dashed border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)]/60'
+            : preferred
+              ? 'bg-[var(--surface-strong)] text-[var(--text)] ring-1 ring-[var(--accent)] shadow-[var(--plate-shadow)]'
+              : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
+        }`}
+      >
+        <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setSelectedRec(entry)}
+            className="block w-full text-left cursor-pointer rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            aria-label={`Open details for ${style.name}`}
+          >
+            {HAIRSTYLE_MEDIA[style.id] ? (
+              <CatalogPhoto
+                media={HAIRSTYLE_MEDIA[style.id]}
+                className="w-full aspect-[4/3] rounded-[18px]"
+                imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              />
+            ) : (
+              <HairstyleSilhouetteVisual styleId={style.id} compact active={preferred} />
+            )}
+          </button>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
+                {style.length} · {getAudienceBadgeLabel(style.styleCategories)}
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums ${
+                  isExplore
+                    ? 'bg-[var(--surface)] text-[var(--text-secondary)]'
+                    : preferred
+                      ? 'bg-[var(--accent)] text-[var(--cta-fg)]'
+                      : 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+                }`}
+              >
+                {entry.compatibilityScore}/100
+              </span>
+            </div>
+            <p className="text-[11.5px] text-[var(--text-muted)]">
+              {entry.matchTier}
+            </p>
+            <h4 className="font-serif text-[23px] leading-snug">
+              {style.name}
+            </h4>
+            <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+              {isExplore && entry.potentialDisadvantages[0]
+                ? entry.potentialDisadvantages[0]
+                : entry.whyItSuits}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setSelectedRec(entry)}
+            className="inline-flex items-center gap-1 text-[12.5px] font-medium cursor-pointer text-[var(--accent-deep)] hover:text-[var(--text)]"
+          >
+            {isExplore ? 'Trade-offs & details' : 'Why it works'}
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+          <Link
+            href={`/try-on?category=hairstyle&style=${style.id}`}
+            className="inline-flex items-center gap-1 text-[12.5px] font-semibold whitespace-nowrap text-[var(--text)] hover:text-[var(--accent-deep)]"
+          >
+            <Sparkles className="w-3 h-3" />
+            Try on
+          </Link>
+        </div>
+      </article>
+    );
+  };
+
+  const renderEyewearCard = (
+    entry: ScoredRecommendation<EyewearRecommendation, 'eyewear'>,
+    isExplore = false
+  ) => (
+    <article
+      key={entry.item.id}
+      onClick={() => setSelectedRec(entry)}
+      className={`group rounded-[24px] p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors ${
+        isExplore
+          ? 'bg-[var(--background)] border border-dashed border-[var(--border)] hover:border-[var(--accent)]/60'
+          : 'bg-[var(--surface)] hover:bg-[var(--surface-strong)]'
+      }`}
+    >
+      <div className="space-y-4">
+        {EYEWEAR_MEDIA[entry.item.id] ? (
+          <CatalogPhoto
+            media={EYEWEAR_MEDIA[entry.item.id]}
+            className="w-full aspect-[4/3] rounded-2xl"
+            imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="rounded-2xl bg-[var(--background)] py-6 px-4 flex items-center justify-center">
+            <FrameSilhouette
+              shape={entry.item.shape}
+              color="var(--text)"
+              className="w-full max-w-[160px] h-12"
+            />
+          </div>
+        )}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
+              {getAudienceBadgeLabel(entry.item.styleCategories)} · {entry.matchTier}
+            </span>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums ${
+                isExplore
+                  ? 'bg-[var(--surface)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+              }`}
+            >
+              {entry.compatibilityScore}/100
+            </span>
+          </div>
+          <h4 className="font-serif text-[23px] leading-snug text-[var(--text)]">
+            {entry.item.name}
+          </h4>
+          <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
+            {isExplore && entry.potentialDisadvantages[0]
+              ? entry.potentialDisadvantages[0]
+              : entry.whyItSuits}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent-deep)] group-hover:text-[var(--text)]">
+          {isExplore ? 'Trade-offs & details' : 'Frame details'}
+          <ChevronRight className="w-3.5 h-3.5" />
+        </p>
+        <Link
+          href={`/try-on?category=eyewear&style=${entry.item.id}`}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
+        >
+          <Sparkles className="w-3 h-3" />
+          Try on
+        </Link>
+      </div>
+    </article>
+  );
+
+  const renderBeardCard = (
+    entry: ScoredRecommendation<BeardRecommendation, 'beard'>,
+    isExplore = false
+  ) => (
+    <article
+      key={entry.item.id}
+      onClick={() => setSelectedRec(entry)}
+      className={`group rounded-[24px] p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors ${
+        isExplore
+          ? 'bg-[var(--background)] border border-dashed border-[var(--border)] hover:border-[var(--accent)]/60'
+          : 'bg-[var(--surface)] hover:bg-[var(--surface-strong)]'
+      }`}
+    >
+      <div className="space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          {BEARD_MEDIA[entry.item.id] ? (
+            <CatalogPhoto
+              media={BEARD_MEDIA[entry.item.id]}
+              className="w-[84px] h-[84px] shrink-0 rounded-2xl"
+              imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+            />
+          ) : (
+            <BeardMiniVisual beardId={entry.item.id} />
+          )}
+          <div className="text-right space-y-1">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
+              {getAudienceBadgeLabel(entry.item.styleCategories)} · {entry.matchTier}
+            </span>
+            <span
+              className={`inline-block px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums ${
+                isExplore
+                  ? 'bg-[var(--surface)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
+              }`}
+            >
+              {entry.compatibilityScore}/100
+            </span>
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <h4 className="font-serif text-[23px] leading-snug text-[var(--text)]">
+            {entry.item.name}
+          </h4>
+          <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
+            {isExplore && entry.potentialDisadvantages[0]
+              ? entry.potentialDisadvantages[0]
+              : entry.whyItSuits}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent-deep)] group-hover:text-[var(--text)]">
+          {isExplore ? 'Trade-offs & details' : 'Trim details'}
+          <ChevronRight className="w-3.5 h-3.5" />
+        </p>
+        <Link
+          href={`/try-on?category=beard&style=${entry.item.id}`}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
+        >
+          <Sparkles className="w-3 h-3" />
+          Try on
+        </Link>
+      </div>
+    </article>
+  );
 
   const activePreferenceCount = [
     preferences.styleDirection !== DEFAULT_STYLING_PREFERENCES.styleDirection,
@@ -232,10 +530,34 @@ export function ResultsDossier() {
           </div>
         ) : (
           <div className="space-y-14">
+            {/* Compact report chapter jump navigation */}
+            <nav
+              aria-label="Report sections"
+              className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-[var(--border)] text-[12.5px] font-medium no-scrollbar"
+            >
+              {[
+                { href: '#report-summary', label: 'Summary' },
+                { href: '#measurement-report', label: 'Measurements' },
+                { href: '#shape-compatibility', label: `Why ${primaryProfile.name}` },
+                { href: '#recommendations-section', label: 'Recommendations' },
+                { href: '#six-face-shapes', label: 'Six shapes' },
+                { href: '#comparison-table', label: 'Comparison table' },
+                { href: '#analyzer-faq', label: 'FAQ' },
+              ].map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--accent)] transition-colors"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </nav>
+
             {/* ============================================================== */}
             {/*  LEVEL 1 — Clear essential summary & top next actions          */}
             {/* ============================================================== */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <div id="report-summary" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
               {/* Left sticky portrait with interactive overlay toggle */}
               <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
                 <PortraitAnalysisViewer
@@ -287,7 +609,10 @@ export function ResultsDossier() {
                         Shape-call confidence
                       </p>
                       <p className="font-serif text-[26px] leading-none text-[var(--accent-deep)] capitalize mt-1">
-                        {analysis.confidenceLevel}
+                        {analysis.confidenceLevel}{' '}
+                        <span className="text-[16px] font-sans font-medium text-[var(--text-secondary)] tabular-nums">
+                          {analysis.confidenceScore}/100
+                        </span>
                       </p>
                     </div>
                   </div>
@@ -299,6 +624,8 @@ export function ResultsDossier() {
                   <p className="text-[12.5px] text-[var(--text-muted)]">
                     Based on a 2D photo. Shape scores show relative geometric compatibility with each prototype — not probabilities or an attractiveness rating.
                   </p>
+
+                  <AnalysisQualityStrip analysis={analysis} />
 
                   {(analysis.warnings.length > 0 ||
                     (analysis.reliability?.unreliableMeasurements.length ?? 0) > 0) && (
@@ -400,318 +727,24 @@ export function ResultsDossier() {
                   )}
                 </div>
 
-                {/* ========================================================== */}
-                {/*  LEVEL 3 — Detailed technical disclosures (zero data lost) */}
-                {/* ========================================================== */}
+                {/* Quick report jump links + technical disclosure */}
                 <div className="space-y-3 pt-1">
-                  <Disclosure
-                    id="detailed-measurements"
-                    title="See detailed facial measurements"
-                    subtitle="Proportions grouped by area, with plain-English notes"
-                    meta="4 groups · 2D estimates"
-                    variant="subtle"
-                    className="rounded-2xl overflow-hidden"
-                  >
-                    <div className="space-y-6">
-                      {/* Normalized width bars from ACTUAL detected coordinates */}
-                      <div className="space-y-3">
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
-                          Width comparison (relative to your cheekbones)
-                        </p>
-                        {[
-                          {
-                            label: 'Forehead width',
-                            bar: analysis.measurements.normalizedBars.forehead,
-                            value: `${analysis.measurements.foreheadToCheekboneRatio}× cheek`,
-                          },
-                          {
-                            label: 'Cheekbone width',
-                            bar: analysis.measurements.normalizedBars.cheekbones,
-                            value: '1.00× baseline',
-                          },
-                          {
-                            label: 'Jaw width',
-                            bar: analysis.measurements.normalizedBars.jawline,
-                            value: `${analysis.measurements.jawToCheekboneRatio}× cheek`,
-                          },
-                          {
-                            label: 'Face height',
-                            bar: analysis.measurements.normalizedBars.faceHeight,
-                            value: `${analysis.measurements.faceHeightToWidthRatio}× cheek`,
-                          },
-                        ].map((row) => (
-                          <div
-                            key={row.label}
-                            className="grid grid-cols-[108px_1fr_82px] sm:grid-cols-[132px_1fr_98px] items-center gap-2.5 sm:gap-3 text-[12.5px] sm:text-[13px]"
-                          >
-                            <span className="font-medium text-[var(--text)]">{row.label}</span>
-                            <div className="h-[6px] rounded-full bg-[var(--border)] overflow-hidden">
-                              <div
-                                className="h-full bg-[var(--accent)] rounded-full transition-all duration-500"
-                                style={{ width: `${row.bar}%` }}
-                              />
-                            </div>
-                            <span className="text-right text-[var(--text-secondary)] tabular-nums">
-                              {row.value}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* 4 clear grouped buckets containing all 6 measurements */}
-                      {(() => {
-                        const m = analysis.measurements;
-                        const unreliableById = new Map(
-                          (analysis.reliability?.unreliableMeasurements ?? []).map((item) => [
-                            item.id,
-                            item.reason,
-                          ])
-                        );
-                        const hwNote =
-                          m.faceHeightToWidthRatio >= 1.37
-                            ? 'Your face reads taller than it is wide — common in Oblong profiles.'
-                            : m.faceHeightToWidthRatio <= 1.18
-                              ? 'Your face length and cheek width are close — common in Round or Square profiles.'
-                              : 'Your face is moderately taller than wide — balanced across Oval, Heart, and Diamond shapes.';
-                        const fhNote =
-                          m.foreheadToCheekboneRatio >= 0.85
-                            ? 'Your forehead is fairly broad compared to your cheeks (common in Heart or Square shapes).'
-                            : m.foreheadToCheekboneRatio <= 0.74
-                              ? 'Your temples narrow slightly inside your cheekbones (common in Diamond shapes).'
-                              : 'Your forehead aligns smoothly with your cheekbones.';
-                        const jwNote =
-                          m.jawToCheekboneRatio >= 0.84
-                            ? 'Your jawline sits close in width to your cheekbones for a defined lower edge.'
-                            : m.jawToCheekboneRatio <= 0.72
-                              ? 'Your jawline narrows noticeably below your cheekbones.'
-                              : 'Your jawline tapers gently below your cheekbones.';
-                        const chinNote =
-                          m.chinTaperRatio >= 0.68
-                            ? 'A broader chin base softens pointedness and adds steadiness.'
-                            : m.chinTaperRatio <= 0.58
-                              ? 'A narrower chin tip creates a delicate taper.'
-                              : 'A medium chin taper bridges between rounded and sculpted shapes.';
-                        const thirdsDiff =
-                          Math.max(
-                            m.verticalThirds.upper,
-                            m.verticalThirds.middle,
-                            m.verticalThirds.lower
-                          ) -
-                          Math.min(
-                            m.verticalThirds.upper,
-                            m.verticalThirds.middle,
-                            m.verticalThirds.lower
-                          );
-                        const thirdsNote =
-                          thirdsDiff <= 6
-                            ? 'Your upper, middle, and lower face sections read evenly balanced.'
-                            : m.verticalThirds.lower >= m.verticalThirds.upper + 4
-                              ? 'Your lower third reads slightly taller than your upper forehead section (landmark #10 sits slightly below the scalp hairline).'
-                              : 'Your upper and middle thirds carry slightly more height than your chin section.';
-
-                        const groups = [
-                          {
-                            title: 'Overall face proportions',
-                            items: [
-                              {
-                                label: 'Height-to-width ratio',
-                                value: `${m.faceHeightToWidthRatio}`,
-                                detail: hwNote,
-                                caution:
-                                  unreliableById.get('height_width') ??
-                                  unreliableById.get('cheekbone_width'),
-                              },
-                            ],
-                          },
-                          {
-                            title: 'Forehead & cheekbones',
-                            items: [
-                              {
-                                label: 'Forehead ÷ cheekbone',
-                                value: `${m.foreheadToCheekboneRatio}×`,
-                                detail: fhNote,
-                                caution:
-                                  unreliableById.get('forehead_width') ??
-                                  unreliableById.get('cheekbone_width'),
-                              },
-                            ],
-                          },
-                          {
-                            title: 'Jawline & chin',
-                            items: [
-                              {
-                                label: 'Jaw-to-cheekbone ratio',
-                                value: `${m.jawToCheekboneRatio}×${m.lowerFaceContourAngleDeg === null ? ' · contour angle n/a' : ` · ${m.lowerFaceContourAngleDeg}° contour`}`,
-                                detail: jwNote,
-                                caution:
-                                  unreliableById.get('jaw_width') ??
-                                  unreliableById.get('lower_face_contour_angle') ??
-                                  unreliableById.get('cheekbone_width'),
-                              },
-                              {
-                                label: 'Forehead ÷ jaw ratio',
-                                value: `${m.foreheadToJawRatio}×`,
-                                detail:
-                                  m.foreheadToJawRatio >= 1.15
-                                    ? 'Your forehead is noticeably wider than your jaw (classic Heart tendency).'
-                                    : m.foreheadToJawRatio <= 0.94
-                                      ? 'Your jawline is slightly wider than your forehead.'
-                                      : 'Your forehead and jaw widths sit closely matched.',
-                                caution:
-                                  unreliableById.get('forehead_width') ??
-                                  unreliableById.get('jaw_width'),
-                              },
-                              {
-                                label: 'Chin taper ratio',
-                                value: `${m.chinTaperRatio}`,
-                                detail: chinNote,
-                                caution:
-                                  unreliableById.get('chin_taper') ??
-                                  unreliableById.get('jaw_width'),
-                              },
-                            ],
-                          },
-                          {
-                            title: 'Vertical facial thirds',
-                            items: [
-                              {
-                                label: 'Upper · Middle · Lower',
-                                value: `${Math.round(m.verticalThirds.upper)}% · ${Math.round(m.verticalThirds.middle)}% · ${Math.round(m.verticalThirds.lower)}%`,
-                                detail: thirdsNote,
-                                caution: unreliableById.get('vertical_thirds'),
-                              },
-                            ],
-                          },
-                        ];
-
-                        return (
-                          <div className="space-y-5">
-                            {groups.map((group) => (
-                              <div key={group.title} className="space-y-2.5">
-                                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
-                                  {group.title}
-                                </p>
-                                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
-                                  {group.items.map((item) => (
-                                    <div
-                                      key={item.label}
-                                      className={`rounded-xl p-4 space-y-1.5 ${
-                                        item.caution
-                                          ? 'bg-[var(--background)] border border-[var(--accent)]/55'
-                                          : 'bg-[var(--background)]'
-                                      }`}
-                                    >
-                                      <div className="flex items-baseline justify-between gap-2">
-                                        <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-deep)]">
-                                          {item.label}
-                                        </dt>
-                                        <dd className="font-serif text-[20px] leading-none text-[var(--text)] tabular-nums shrink-0">
-                                          {item.value}
-                                        </dd>
-                                      </div>
-                                      <p className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
-                                        {item.detail}
-                                      </p>
-                                      {item.caution && (
-                                        <p className="text-[11.5px] font-medium text-[var(--accent-deep)] flex items-start gap-1.5 pt-0.5">
-                                          <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
-                                          <span>Lower reliability: {item.caution}</span>
-                                        </p>
-                                      )}
-                                    </div>
-                                  ))}
-                                </dl>
-                              </div>
-                            ))}
-                          </div>
-                        );
-                      })()}
-
-                      <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
-                        All values are estimated 2D proportions calculated from MediaPipe landmark coordinates in a single photo — camera lens perspective, head angle, and landmark #10 sitting below the scalp hairline differ from physical tape measurements. Width measurements use fixed landmark pairs (forehead #54–#284, cheekbones #234–#454, jaw contour #172–#397, chin base #149–#378); the lower-face contour angle is measured cheek → jaw contour corner → chin tip, not a clinical gonial angle. Forehead-to-jaw is algebraically derived from the forehead-to-cheek and jaw-to-cheek ratios, so those width traits are correlated. Measurements flagged as low-reliability are excluded from shape-fit scoring.
-                      </p>
-                    </div>
-                  </Disclosure>
-
-                  <Disclosure
-                    id="shape-match-breakdown"
-                    title={`Why your face reads as ${primaryProfile.name} & all 6 shape scores`}
-                    subtitle="See the exact reasoning and how close the other five shapes are"
-                    meta={`Confidence index ${analysis.confidenceScore}/100`}
-                    variant="subtle"
-                    className="rounded-2xl overflow-hidden"
-                  >
-                    <div className="space-y-6">
-                      <div className="space-y-2.5">
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
-                          Key reasons
-                        </p>
-                        <ul className="space-y-2 text-[14px] leading-relaxed text-[var(--text)]">
-                          {analysis.classificationReasons.map((reason) => (
-                            <li key={reason} className="flex items-start gap-3">
-                              <span
-                                className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-2 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>{reason}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
-                            Relative compatibility across all 6 shapes
-                          </p>
-                          <span className="text-[12px] text-[var(--text-muted)]">
-                            Not probabilities · does not sum to 100
-                          </span>
-                        </div>
-                        {analysis.shapeScores.map((entry, idx) => {
-                          const shape = FACE_SHAPE_MAP[entry.shapeId];
-                          return (
-                            <div
-                              key={entry.shapeId}
-                              className="grid grid-cols-[90px_1fr_44px] items-center gap-3 text-[13.5px]"
-                            >
-                              <Link
-                                href={`/guides?shape=${entry.shapeId}`}
-                                className={`hover:text-[var(--accent-deep)] transition-colors ${
-                                  idx === 0 ? 'font-semibold text-[var(--text)]' : 'text-[var(--text-secondary)]'
-                                }`}
-                              >
-                                {shape.name}
-                              </Link>
-                              <div className="h-[6px] rounded-full bg-[var(--border)] overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full ${
-                                    idx === 0
-                                      ? 'bg-[var(--text)]'
-                                      : idx === 1
-                                        ? 'bg-[var(--accent)]'
-                                        : 'bg-[var(--border)]'
-                                  }`}
-                                  style={{ width: `${entry.score}%` }}
-                                />
-                              </div>
-                              <span className="text-right tabular-nums text-[12.5px] text-[var(--text-secondary)]">
-                                {entry.score}
-                              </span>
-                            </div>
-                          );
-                        })}
-                        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
-                          Each bar is a 0–100 affinity score measuring how closely your reliable landmark ratios match that shape prototype. The confidence index combines leading compatibility, separation from the runner-up, reliable measurement coverage, and photo quality; its level and number always share the same band.
-                        </p>
-                      </div>
-                    </div>
-                  </Disclosure>
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[13px] font-medium text-[var(--text)]">
+                    <a href="#measurement-report" className="hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap">
+                      Jump to measurements ↓
+                    </a>
+                    <a href="#shape-compatibility" className="hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap">
+                      Why {primaryProfile.name} ↓
+                    </a>
+                    <a href="#rec-hair-heading" className="hover:text-[var(--accent-deep)] transition-colors whitespace-nowrap">
+                      Style picks ↓
+                    </a>
+                  </div>
 
                   <Disclosure
                     id="photo-quality-limitations"
-                    title="Photo quality, technical details & limitations"
-                    subtitle="Lighting, head angle, focus, resolution & how scoring works"
+                    title="Technical details, resolution & limitations"
+                    subtitle="Raw pixel span, landmark definitions & how deterministic scoring works"
                     variant="light"
                     className="rounded-2xl overflow-hidden"
                   >
@@ -782,10 +815,19 @@ export function ResultsDossier() {
               </div>
             </div>
 
+            {/* Prominent measurement charts, vertical thirds, and reliability status */}
+            <AnalysisMeasurementsBoard analysis={analysis} />
+
+            {/* Prominent classification reasoning, hybrid nuance, and 6-shape compatibility */}
+            <AnalysisShapeComparison
+              analysis={analysis}
+              primaryProfileName={primaryProfile.name}
+            />
+
             {/* ============================================================== */}
             {/*  LEVEL 2 — Scannable personalized recommendations              */}
             {/* ============================================================== */}
-            <div className="space-y-12 pt-4">
+            <div id="recommendations-section" className="space-y-12 pt-4">
               <div className="space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="space-y-2">
@@ -863,110 +905,82 @@ export function ResultsDossier() {
                       id="rec-hair-heading"
                       className="font-serif text-[clamp(1.75rem,3vw,2.35rem)] leading-tight text-[var(--text)]"
                     >
-                      Top cuts by length
+                      {styleCategory === 'all'
+                        ? 'Recommended cuts by category'
+                        : 'Recommended cuts'}
                     </h3>
                   </div>
                   <Link
                     href={`/hairstyles?shape=${primaryProfile.id}`}
                     className="group inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
                   >
-                    Browse all 15 cuts
+                    Browse all {filteredHairstyles.length}{' '}
+                    {filteredHairstyles.length === 1 ? 'cut' : 'cuts'}
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </Link>
                 </div>
 
-                {lengthPicks.length === 0 ? (
-                  <div className="rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-7 text-center space-y-3">
-                    <p className="font-serif text-[22px] text-[var(--text)]">
-                      No hairstyles match this category filter.
+                {hasMenLongOption && (
+                  <p className="text-[12.5px] text-[var(--text-muted)]">
+                    Current Men catalogue covers Short and Medium silhouettes; switch to All to browse Long and additional Unisex cuts.
+                  </p>
+                )}
+
+                {recHairstyles.length === 0 ? (
+                  <div className="rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2">
+                    <p className="font-serif text-[21px] text-[var(--text)]">
+                      No hairstyles reached the {RECOMMENDED_SCORE_THRESHOLD}/100 Good-fit threshold with your current filters.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setStyleCategory('all')}
-                      className="btn-primary px-5 py-2.5 text-[13px] cursor-pointer"
-                    >
-                      Show All Styles
-                    </button>
+                    <p className="text-[13.5px] text-[var(--text-secondary)]">
+                      Adjust preferences or browse the separate Explore more styles section below to compare other cuts honestly.
+                    </p>
+                  </div>
+                ) : styleCategory === 'all' ? (
+                  <div className="space-y-8">
+                    {recHairGroups.map((group) => (
+                      <div key={group.key} className="space-y-3.5">
+                        <div className="flex items-baseline justify-between gap-2 border-b border-[var(--border)] pb-2">
+                          <h4 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
+                            {group.label} · {Math.min(group.items.length, 3)} of {group.items.length} compatible
+                          </h4>
+                          <span className="text-[12px] text-[var(--text-muted)]">
+                            {group.description}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                          {group.items.slice(0, 3).map((entry) => renderHairstyleCard(entry))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  {lengthPicks.map((entry) => {
-                    const { item: style } = entry;
-                    const preferred =
-                      preferences.hairLength !== 'any' &&
-                      style.length.toLowerCase() === preferences.hairLength;
-                    return (
-                      <article
-                        key={style.id}
-                        className={`group rounded-[24px] p-5 flex flex-col justify-between gap-4 transition-all ${
-                          preferred
-                            ? 'bg-[var(--surface-strong)] text-[var(--text)] ring-1 ring-[var(--accent)] shadow-[var(--plate-shadow)]'
-                            : 'bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
-                        }`}
-                      >
-                        <div className="space-y-4">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedRec(entry)}
-                            className="block w-full text-left cursor-pointer rounded-[18px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                            aria-label={`Open details for ${style.name}`}
-                          >
-                            {HAIRSTYLE_MEDIA[style.id] ? (
-                              <CatalogPhoto
-                                media={HAIRSTYLE_MEDIA[style.id]}
-                                className="w-full aspect-[4/3] rounded-[18px]"
-                                imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                              />
-                            ) : (
-                              <HairstyleSilhouetteVisual styleId={style.id} compact active={preferred} />
-                            )}
-                          </button>
+                  <div className="space-y-3">
+                    {singleCatHairPicks.length < 3 && (
+                      <p className="text-[12.5px] text-[var(--text-muted)]">
+                        Showing {singleCatHairPicks.length} genuinely compatible{' '}
+                        {singleCatHairPicks.length === 1 ? 'cut' : 'cuts'} ({RECOMMENDED_SCORE_THRESHOLD}+/100). Other options are separated below.
+                      </p>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                      {singleCatHairPicks.map((entry) => renderHairstyleCard(entry))}
+                    </div>
+                  </div>
+                )}
 
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
-                                Best {style.length}
-                              </span>
-                              <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums ${
-                                  preferred
-                                    ? 'bg-[var(--accent)] text-[var(--cta-fg)]'
-                                    : 'bg-[var(--accent-soft)] text-[var(--accent-deep)]'
-                                }`}
-                              >
-                                Match {entry.compatibilityScore}
-                              </span>
-                            </div>
-                            <h4 className="font-serif text-[23px] leading-snug">
-                              {style.name}
-                            </h4>
-                            <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-                              {entry.whyItSuits}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedRec(entry)}
-                            className="inline-flex items-center gap-1 text-[12.5px] font-medium cursor-pointer text-[var(--accent-deep)] hover:text-[var(--text)]"
-                          >
-                            Why it works
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                          <Link
-                            href={`/try-on?category=hairstyle&style=${style.id}`}
-                            className="inline-flex items-center gap-1 text-[12.5px] font-semibold whitespace-nowrap text-[var(--text)] hover:text-[var(--accent-deep)]"
-                          >
-                            <Sparkles className="w-3 h-3" />
-                            Try on
-                          </Link>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+                {showHairExplore && hairExploreItems.length > 0 && (
+                  <div className="space-y-3.5 pt-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-dashed border-[var(--border)] pb-2">
+                      <h4 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+                        Explore more styles
+                      </h4>
+                      <span className="text-[12px] text-[var(--text-muted)]">
+                        Below {RECOMMENDED_SCORE_THRESHOLD}/100 Good-fit threshold · Shown for reference, not primary recommendations
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                      {hairExploreItems.map((entry) => renderHairstyleCard(entry, true))}
+                    </div>
+                  </div>
                 )}
 
                 <div className="space-y-3">
@@ -1038,76 +1052,77 @@ export function ResultsDossier() {
                       id="rec-eyewear-heading"
                       className="font-serif text-[clamp(1.75rem,3vw,2.35rem)] leading-tight text-[var(--text)]"
                     >
-                      Recommended frame shapes
+                      {styleCategory === 'all'
+                        ? 'Recommended frame shapes by category'
+                        : 'Recommended frame shapes'}
                     </h3>
                   </div>
                   <Link
                     href={`/glasses?shape=${primaryProfile.id}&tab=eyewear`}
                     className="group inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
                   >
-                    Compare all 12 frames
+                    Compare all {filteredEyewear.length}{' '}
+                    {filteredEyewear.length === 1 ? 'frame' : 'frames'}
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </Link>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  {filteredEyewear.slice(0, 3).map((entry) => (
-                    <article
-                      key={entry.item.id}
-                      onClick={() => setSelectedRec(entry)}
-                      className="group rounded-[24px] bg-[var(--surface)] hover:bg-[var(--surface-strong)] p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors"
-                    >
-                      <div className="space-y-4">
-                        {EYEWEAR_MEDIA[entry.item.id] ? (
-                          <CatalogPhoto
-                            media={EYEWEAR_MEDIA[entry.item.id]}
-                            className="w-full aspect-[4/3] rounded-2xl"
-                            imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                          />
-                        ) : (
-                          <div className="rounded-2xl bg-[var(--background)] py-6 px-4 flex items-center justify-center">
-                            <FrameSilhouette
-                              shape={entry.item.shape}
-                              color="var(--text)"
-                              className="w-full max-w-[160px] h-12"
-                            />
-                          </div>
-                        )}
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
-                              {entry.matchTier}
-                            </span>
-                            <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-deep)] text-[11.5px] font-semibold tabular-nums">
-                              Match {entry.compatibilityScore}
-                            </span>
-                          </div>
-                          <h4 className="font-serif text-[23px] leading-snug text-[var(--text)]">
-                            {entry.item.name}
+                {recEyewear.length === 0 ? (
+                  <div className="rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2">
+                    <p className="font-serif text-[21px] text-[var(--text)]">
+                      No frames reached the {RECOMMENDED_SCORE_THRESHOLD}/100 Good-fit threshold with your current settings.
+                    </p>
+                    <p className="text-[13.5px] text-[var(--text-secondary)]">
+                      See Explore more styles below for lower-scoring frames with trade-off notes.
+                    </p>
+                  </div>
+                ) : styleCategory === 'all' ? (
+                  <div className="space-y-8">
+                    {recEyewearGroups.map((group) => (
+                      <div key={group.key} className="space-y-3.5">
+                        <div className="flex items-baseline justify-between gap-2 border-b border-[var(--border)] pb-2">
+                          <h4 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-deep)]">
+                            {group.label} · {Math.min(group.items.length, 3)} of {group.items.length} compatible
                           </h4>
-                          <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
-                            {entry.whyItSuits}
-                          </p>
+                          <span className="text-[12px] text-[var(--text-muted)]">
+                            {group.description}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                          {group.items.slice(0, 3).map((entry) => renderEyewearCard(entry))}
                         </div>
                       </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {recEyewear.length < 3 && (
+                      <p className="text-[12.5px] text-[var(--text-muted)]">
+                        Showing {recEyewear.length} genuinely compatible{' '}
+                        {recEyewear.length === 1 ? 'frame' : 'frames'} ({RECOMMENDED_SCORE_THRESHOLD}+/100). Other options are separated below.
+                      </p>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                      {recEyewear.slice(0, 3).map((entry) => renderEyewearCard(entry))}
+                    </div>
+                  </div>
+                )}
 
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent-deep)] group-hover:text-[var(--text)]">
-                          Frame details
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </p>
-                        <Link
-                          href={`/try-on?category=eyewear&style=${entry.item.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
-                        >
-                          <Sparkles className="w-3 h-3" />
-                          Try on
-                        </Link>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                {showEyewearExplore && eyewearExploreItems.length > 0 && (
+                  <div className="space-y-3.5 pt-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-dashed border-[var(--border)] pb-2">
+                      <h4 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+                        Explore more styles
+                      </h4>
+                      <span className="text-[12px] text-[var(--text-muted)]">
+                        Below {RECOMMENDED_SCORE_THRESHOLD}/100 Good-fit threshold · Shown for reference, not primary recommendations
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                      {eyewearExploreItems.map((entry) => renderEyewearCard(entry, true))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-3">
                   <Disclosure
@@ -1215,60 +1230,46 @@ export function ResultsDossier() {
                     </button>
                   </div>
                 ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  {filteredBeards.slice(0, 3).map((entry) => (
-                    <article
-                      key={entry.item.id}
-                      onClick={() => setSelectedRec(entry)}
-                      className="group rounded-[24px] bg-[var(--surface)] hover:bg-[var(--surface-strong)] p-6 flex flex-col justify-between gap-4 cursor-pointer transition-colors"
-                    >
-                      <div className="space-y-4">
-                        <div className="flex items-start justify-between gap-3">
-                          {BEARD_MEDIA[entry.item.id] ? (
-                            <CatalogPhoto
-                              media={BEARD_MEDIA[entry.item.id]}
-                              className="w-[84px] h-[84px] shrink-0 rounded-2xl"
-                              imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                            />
-                          ) : (
-                            <BeardMiniVisual beardId={entry.item.id} />
-                          )}
-                          <div className="text-right space-y-1">
-                            <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-deep)]">
-                              {entry.matchTier}
-                            </span>
-                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-deep)] text-[11.5px] font-semibold tabular-nums">
-                              Match {entry.compatibilityScore}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="space-y-1.5">
-                          <h4 className="font-serif text-[23px] leading-snug text-[var(--text)]">
-                            {entry.item.name}
-                          </h4>
-                          <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
-                            {entry.whyItSuits}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent-deep)] group-hover:text-[var(--text)]">
-                          Trim details
-                          <ChevronRight className="w-3.5 h-3.5" />
+                  <div className="space-y-6">
+                    {recBeards.length === 0 ? (
+                      <div className="rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-2">
+                        <p className="font-serif text-[21px] text-[var(--text)]">
+                          No beard styles reached the {RECOMMENDED_SCORE_THRESHOLD}/100 Good-fit threshold with your current settings.
                         </p>
-                        <Link
-                          href={`/try-on?category=beard&style=${entry.item.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--text)] hover:text-[var(--accent-deep)] whitespace-nowrap"
-                        >
-                          <Sparkles className="w-3 h-3" />
-                          Try on
-                        </Link>
+                        <p className="text-[13.5px] text-[var(--text-secondary)]">
+                          Other options are listed below for reference with trade-off notes.
+                        </p>
                       </div>
-                    </article>
-                  ))}
-                </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {recBeards.length < 3 && (
+                          <p className="text-[12.5px] text-[var(--text-muted)]">
+                            Showing {recBeards.length} genuinely compatible beard{' '}
+                            {recBeards.length === 1 ? 'style' : 'styles'} ({RECOMMENDED_SCORE_THRESHOLD}+/100). Other options are separated below.
+                          </p>
+                        )}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                          {recBeards.slice(0, 3).map((entry) => renderBeardCard(entry))}
+                        </div>
+                      </div>
+                    )}
+
+                    {showBeardExplore && (
+                      <div className="space-y-3.5 pt-2">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-dashed border-[var(--border)] pb-2">
+                          <h4 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+                            Explore more styles
+                          </h4>
+                          <span className="text-[12px] text-[var(--text-muted)]">
+                            Below {RECOMMENDED_SCORE_THRESHOLD}/100 Good-fit threshold · Shown for reference, not primary recommendations
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                          {beardExploreItems.map((entry) => renderBeardCard(entry, true))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <div className="space-y-3">
@@ -1331,6 +1332,8 @@ export function ResultsDossier() {
           </div>
         )}
       </section>
+
+      <FaceAnalyzerGuide analysis={analysis} />
 
       <RecommendationDetailDrawer
         recommendation={selectedRec}

@@ -2,7 +2,7 @@
 
 import { Eye, Ruler, ScanFace } from 'lucide-react';
 import { ViewportBrackets } from '@/components/FacialGeometryArtwork';
-import { FACE_CONTOUR_LOOPS } from '@/lib/faceGeometry';
+import { FACE_CONTOUR_LOOPS, LANDMARK_INDICES } from '@/lib/faceGeometry';
 import type {
   AnalysisOverlayMode,
   FaceAnalysisResult,
@@ -294,6 +294,68 @@ export function PortraitAnalysisViewer({
                       scale={unit}
                     />
 
+                    {/* Bilateral lower-face contour angle rays (cheek → jaw → chin) */}
+                    {analysis.measurements.lowerFaceContourAngleDeg !== null && (() => {
+                      const lmCL = analysis.landmarks[LANDMARK_INDICES.chinLeft];
+                      const lmCR = analysis.landmarks[LANDMARK_INDICES.chinRight];
+                      const chinSpan = lmCL && lmCR ? { l: pt(lmCL), r: pt(lmCR) } : null;
+                      return (
+                        <g>
+                          <polyline
+                            points={`${cbL.x.toFixed(1)},${cbL.y.toFixed(1)} ${jwL.x.toFixed(1)},${jwL.y.toFixed(1)} ${chin.x.toFixed(1)},${chin.y.toFixed(1)}`}
+                            fill="none"
+                            stroke="var(--accent)"
+                            strokeWidth={1.35 * unit}
+                            strokeDasharray={`${3.5 * unit} ${3 * unit}`}
+                            opacity={0.9}
+                          />
+                          <polyline
+                            points={`${cbR.x.toFixed(1)},${cbR.y.toFixed(1)} ${jwR.x.toFixed(1)},${jwR.y.toFixed(1)} ${chin.x.toFixed(1)},${chin.y.toFixed(1)}`}
+                            fill="none"
+                            stroke="var(--accent)"
+                            strokeWidth={1.35 * unit}
+                            strokeDasharray={`${3.5 * unit} ${3 * unit}`}
+                            opacity={0.9}
+                          />
+                          <LabelPill
+                            x={Math.min(imageWidth - 30 * unit, jwR.x + offsetSide * 1.15)}
+                            y={jwR.y + 20 * unit}
+                            text={`${analysis.measurements.lowerFaceContourAngleDeg}°`}
+                            scale={unit * 0.85}
+                            accent
+                          />
+                          {chinSpan && (
+                            <>
+                              <line
+                                x1={chinSpan.l.x}
+                                y1={chinSpan.l.y}
+                                x2={chinSpan.r.x}
+                                y2={chinSpan.r.y}
+                                stroke="rgba(36,37,34,0.46)"
+                                strokeWidth={backingStroke * 0.8}
+                              />
+                              <line
+                                x1={chinSpan.l.x}
+                                y1={chinSpan.l.y}
+                                x2={chinSpan.r.x}
+                                y2={chinSpan.r.y}
+                                stroke="var(--background)"
+                                strokeWidth={lineStroke * 0.85}
+                              />
+                              <circle cx={chinSpan.l.x} cy={chinSpan.l.y} r={nodeR * 0.65} fill="var(--text)" stroke="var(--background)" strokeWidth={1 * unit} />
+                              <circle cx={chinSpan.r.x} cy={chinSpan.r.y} r={nodeR * 0.65} fill="var(--text)" stroke="var(--background)" strokeWidth={1 * unit} />
+                              <LabelPill
+                                x={(chinSpan.l.x + chinSpan.r.x) / 2}
+                                y={Math.min(imageHeight - 16 * unit, chin.y + 18 * unit)}
+                                text="CT"
+                                scale={unit * 0.82}
+                              />
+                            </>
+                          )}
+                        </g>
+                      );
+                    })()}
+
                     {/* Left-side vertical thirds bracket markers (U / M / L) */}
                     <circle cx={fhTop.x} cy={fhTop.y} r={nodeR * 0.78} fill="var(--accent)" stroke="var(--text)" strokeWidth={1.1 * unit} />
                     <circle cx={brow.x} cy={brow.y} r={nodeR * 0.6} fill="var(--background)" stroke="var(--text)" strokeWidth={unit} />
@@ -379,6 +441,18 @@ export function PortraitAnalysisViewer({
             <span className="w-2 h-2 rounded-full bg-[var(--text)]" aria-hidden="true" />
             <strong className="text-[var(--text)]">JW</strong> Jawline span
           </span>
+          {analysis && analysis.measurements.lowerFaceContourAngleDeg !== null && (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[var(--text)]" aria-hidden="true" />
+                <strong className="text-[var(--text)]">CT</strong> Chin taper span
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 border-t border-dashed border-[var(--accent)]" aria-hidden="true" />
+                Contour angle ({analysis.measurements.lowerFaceContourAngleDeg}°)
+              </span>
+            </>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[var(--surface-strong)] border border-[var(--text-muted)]" aria-hidden="true" />
             Vertical thirds (%)

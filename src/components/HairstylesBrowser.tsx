@@ -19,6 +19,7 @@ import { usePortrait } from '@/context/PortraitContext';
 import { HAIRSTYLE_MEDIA } from '@/data/catalogMedia';
 import { FACE_SHAPES, FACE_SHAPE_MAP } from '@/data/faceShapes';
 import { HAIRSTYLE_ATTRIBUTES } from '@/data/recommendations';
+import { getAudienceBadgeLabel, groupByAudience } from '@/lib/styleGrouping';
 import {
   DEFAULT_STYLING_PREFERENCES,
   formatStyleCategoryLabel,
@@ -147,8 +148,127 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
     fringeFilter !== 'any' ||
     maintenanceFilter !== 'any';
 
-  const featuredEntry = filtered.length >= 4 ? filtered[0] : null;
+  const featuredEntry =
+    styleCategory !== 'all' && filtered.length >= 4 ? filtered[0] : null;
   const gridEntries = featuredEntry ? filtered.slice(1) : filtered;
+  const groupedEntries = useMemo(
+    () => (styleCategory === 'all' ? groupByAudience(filtered) : []),
+    [filtered, styleCategory]
+  );
+
+  const renderHairstyleCard = (entry: (typeof filtered)[number]) => {
+    const { item: style } = entry;
+    const attrs = HAIRSTYLE_ATTRIBUTES[style.id];
+    const isCaution =
+      entry.matchTier === 'Less suited' || entry.matchTier === 'Consider with care';
+    const texturesText = attrs ? attrs.textures.map(cap).join(', ') : '';
+    const directionsText = formatStyleCategoryLabel(style.styleCategories);
+
+    return (
+      <motion.article
+        layout
+        key={style.id}
+        className="group rounded-[22px] bg-[var(--surface)] p-5 flex flex-col justify-between gap-5"
+      >
+        <div className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setSelectedRec(entry)}
+            className="block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] rounded-[16px] overflow-hidden"
+            aria-label={`Inspect details for ${style.name}`}
+          >
+            {HAIRSTYLE_MEDIA[style.id] ? (
+              <CatalogPhoto
+                media={HAIRSTYLE_MEDIA[style.id]}
+                className="w-full aspect-[4/4.1] rounded-[16px] border border-[var(--border)]/70"
+                imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+              />
+            ) : (
+              <HairstyleSilhouetteVisual styleId={style.id} compact />
+            )}
+          </button>
+
+          <div className="space-y-2 px-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] tabular-nums">
+              <p className="text-[var(--accent-deep)]">
+                {getAudienceBadgeLabel(style.styleCategories)}
+                <span aria-hidden="true"> · </span>
+                {style.length}
+                <span aria-hidden="true"> · </span>
+                {attrs?.hasFringe ? 'Fringe' : 'Open brow'}
+                <span aria-hidden="true"> · </span>
+                {entry.matchTier}
+              </p>
+              {hasRealAnalysis && (
+                <span
+                  className={`font-semibold ${
+                    isCaution ? 'text-[var(--accent-deep)]' : 'text-[var(--text)]'
+                  }`}
+                >
+                  {entry.compatibilityScore}/100
+                </span>
+              )}
+            </div>
+            <h2 className="font-serif text-[25px] leading-tight text-[var(--text)]">
+              {style.name}
+            </h2>
+            <p className="text-[12px] text-[var(--text-muted)]">
+              {texturesText}
+              {attrs ? ` · ${cap(attrs.maintenance)} upkeep` : ''}
+              {' · '}
+              {directionsText}
+            </p>
+            <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
+              {style.summary}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <div className="border-t border-[var(--border)] pt-3.5 space-y-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+            <p>
+              <span className="font-semibold text-[var(--text)]">
+                {hasRealAnalysis ? 'Why it works for you: ' : 'Why it works: '}
+              </span>
+              {entry.whyItSuits}
+            </p>
+            {entry.potentialDisadvantages[0] && (
+              <p
+                className={`flex items-start gap-1.5 text-[12.5px] ${
+                  isCaution && hasRealAnalysis ? 'text-[var(--accent-deep)]' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {isCaution && hasRealAnalysis && (
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                )}
+                <span>
+                  <span className="font-medium text-[var(--text)]">Tradeoff: </span>
+                  {entry.potentialDisadvantages[0]}
+                </span>
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSelectedRec(entry)}
+              className="flex-1 min-h-[42px] py-2 px-3.5 rounded-full bg-[var(--background)] hover:bg-[var(--surface-strong)] text-[13px] font-medium text-[var(--text)] inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Details
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+            <Link
+              href={`/try-on?category=hairstyle&style=${style.id}`}
+              className="flex-1 min-h-[42px] py-2 px-3.5 rounded-full bg-[var(--cta-bg)] hover:bg-[var(--cta-hover)] text-[13px] font-semibold text-[var(--cta-fg)] inline-flex items-center justify-center transition-colors whitespace-nowrap"
+            >
+              Try on
+            </Link>
+          </div>
+        </div>
+      </motion.article>
+    );
+  };
 
   return (
     <div className="bg-[var(--background)]">
@@ -522,120 +642,31 @@ export function HairstylesBrowser({ initialShape = 'all' }: HairstylesBrowserPro
               );
             })()}
 
-            {/* Curated catalogue grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-              {gridEntries.map((entry) => {
-                const { item: style } = entry;
-                const attrs = HAIRSTYLE_ATTRIBUTES[style.id];
-                const isCaution =
-                  entry.matchTier === 'Less suited' || entry.matchTier === 'Consider with care';
-                const texturesText = attrs ? attrs.textures.map(cap).join(', ') : '';
-                const directionsText = formatStyleCategoryLabel(style.styleCategories);
-
-                return (
-                  <motion.article
-                    layout
-                    key={style.id}
-                    className="group rounded-[22px] bg-[var(--surface)] p-5 flex flex-col justify-between gap-5"
-                  >
-                    <div className="space-y-4">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRec(entry)}
-                        className="block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)] rounded-[16px] overflow-hidden"
-                        aria-label={`Inspect details for ${style.name}`}
-                      >
-                        {HAIRSTYLE_MEDIA[style.id] ? (
-                          <CatalogPhoto
-                            media={HAIRSTYLE_MEDIA[style.id]}
-                            className="w-full aspect-[4/4.1] rounded-[16px] border border-[var(--border)]/70"
-                            imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.035]"
-                          />
-                        ) : (
-                          <HairstyleSilhouetteVisual styleId={style.id} compact />
-                        )}
-                      </button>
-
-                      <div className="space-y-2 px-0.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] tabular-nums">
-                          <p className="text-[var(--accent-deep)]">
-                            {style.length}
-                            <span aria-hidden="true"> · </span>
-                            {attrs?.hasFringe ? 'Fringe' : 'Open brow'}
-                            <span aria-hidden="true"> · </span>
-                            {entry.matchTier}
-                          </p>
-                          {hasRealAnalysis && (
-                            <span
-                              className={`font-semibold ${
-                                isCaution ? 'text-[var(--accent-deep)]' : 'text-[var(--text)]'
-                              }`}
-                            >
-                              {entry.compatibilityScore}/100
-                            </span>
-                          )}
-                        </div>
-                        <h2 className="font-serif text-[25px] leading-tight text-[var(--text)]">
-                          {style.name}
-                        </h2>
-                        <p className="text-[12px] text-[var(--text-muted)]">
-                          {texturesText}
-                          {attrs ? ` · ${cap(attrs.maintenance)} upkeep` : ''}
-                          {' · '}
-                          {directionsText}
-                        </p>
-                        <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
-                          {style.summary}
-                        </p>
-                      </div>
+            {/* Curated catalogue grid — grouped by Men / Women / Unisex under All */}
+            {styleCategory === 'all' ? (
+              <div className="space-y-10">
+                {groupedEntries.map((group) => (
+                  <section key={group.key} className="space-y-5" aria-label={`${group.label} hairstyles`}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] pb-2.5">
+                      <h2 className="font-serif text-[26px] leading-none text-[var(--text)]">
+                        {group.label}{' '}
+                        <span className="font-sans text-[13px] font-normal text-[var(--text-muted)] tabular-nums">
+                          · {group.items.length} {group.items.length === 1 ? 'cut' : 'cuts'}
+                        </span>
+                      </h2>
+                      <p className="text-[12.5px] text-[var(--text-muted)]">{group.description}</p>
                     </div>
-
-                    <div className="space-y-4">
-                      <div className="border-t border-[var(--border)] pt-3.5 space-y-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                        <p>
-                          <span className="font-semibold text-[var(--text)]">
-                            {hasRealAnalysis ? 'Why it works for you: ' : 'Why it works: '}
-                          </span>
-                          {entry.whyItSuits}
-                        </p>
-                        {entry.potentialDisadvantages[0] && (
-                          <p
-                            className={`flex items-start gap-1.5 text-[12.5px] ${
-                              isCaution && hasRealAnalysis ? 'text-[var(--accent-deep)]' : 'text-[var(--text-muted)]'
-                            }`}
-                          >
-                            {isCaution && hasRealAnalysis && (
-                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                            )}
-                            <span>
-                              <span className="font-medium text-[var(--text)]">Tradeoff: </span>
-                              {entry.potentialDisadvantages[0]}
-                            </span>
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedRec(entry)}
-                          className="flex-1 min-h-[42px] py-2 px-3.5 rounded-full bg-[var(--background)] hover:bg-[var(--surface-strong)] text-[13px] font-medium text-[var(--text)] inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          Details
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                        <Link
-                          href={`/try-on?category=hairstyle&style=${style.id}`}
-                          className="flex-1 min-h-[42px] py-2 px-3.5 rounded-full bg-[var(--cta-bg)] hover:bg-[var(--cta-hover)] text-[13px] font-semibold text-[var(--cta-fg)] inline-flex items-center justify-center transition-colors whitespace-nowrap"
-                        >
-                          Try on
-                        </Link>
-                      </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                      {group.items.map((entry) => renderHairstyleCard(entry))}
                     </div>
-                  </motion.article>
-                );
-              })}
-            </div>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+                {gridEntries.map((entry) => renderHairstyleCard(entry))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="rounded-[24px] bg-[var(--surface)] p-12 text-center space-y-4">
