@@ -16,6 +16,7 @@ import {
   AnalysisMeasurementsBoard,
   AnalysisQualityStrip,
   AnalysisShapeComparison,
+  CaptureStabilityPanel,
 } from '@/components/AnalysisReportPanels';
 import { CatalogPhoto } from '@/components/CatalogPhoto';
 import { Disclosure } from '@/components/Disclosure';
@@ -626,6 +627,8 @@ export function ResultsDossier() {
                   </p>
 
                   <AnalysisQualityStrip analysis={analysis} />
+
+                  <CaptureStabilityPanel analysis={analysis} />
 
                   {(analysis.warnings.length > 0 ||
                     (analysis.reliability?.unreliableMeasurements.length ?? 0) > 0) && (

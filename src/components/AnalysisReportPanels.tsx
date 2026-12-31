@@ -88,6 +88,87 @@ export function AnalysisQualityStrip({ analysis }: { analysis: FaceAnalysisResul
   );
 }
 
+export function CaptureStabilityPanel({ analysis }: { analysis: FaceAnalysisResult }) {
+  const stability = analysis.captureStability;
+  if (!stability) return null;
+
+  const isMultiFrame = stability.source === 'camera' && stability.framesCaptured > 1;
+  const isReliable = stability.status === 'reliable';
+  const isBorderline = stability.status === 'borderline';
+  const pct = Math.round(stability.frameAgreementRatio * 100);
+
+  const heading = isMultiFrame
+    ? isReliable
+      ? 'Reliable multi-frame capture'
+      : 'Borderline stability — retry recommended'
+    : stability.perspectiveRisk === 'close_up'
+      ? 'Single photo · close-up perspective caution'
+      : 'Single uploaded photograph';
+
+  const spreadItems = isMultiFrame
+    ? [
+        { label: 'H ÷ W spread', value: `±${(stability.metricSpread.heightToWidth / 2).toFixed(2)}` },
+        { label: 'FH ÷ CB spread', value: `±${(stability.metricSpread.foreheadToCheek / 2).toFixed(2)}` },
+        { label: 'JW ÷ CB spread', value: `±${(stability.metricSpread.jawToCheek / 2).toFixed(2)}` },
+        {
+          label: 'Contour spread',
+          value:
+            stability.metricSpread.contourAngleDeg === null
+              ? '—'
+              : `±${(stability.metricSpread.contourAngleDeg / 2).toFixed(1)}°`,
+        },
+      ]
+    : [];
+
+  return (
+    <div
+      className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${
+        isBorderline || stability.perspectiveRisk === 'close_up'
+          ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)]'
+          : 'border-[var(--border)] bg-[var(--background)]'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-[var(--text)]">
+          {isReliable ? (
+            <Check className="w-3.5 h-3.5 text-[var(--accent-deep)] shrink-0" strokeWidth={2.4} />
+          ) : (
+            <Info className="w-3.5 h-3.5 text-[var(--accent-deep)] shrink-0" />
+          )}
+          <span>{heading}</span>
+        </p>
+
+        {isMultiFrame && (
+          <span className="text-[11.5px] font-medium text-[var(--text-secondary)] tabular-nums">
+            {stability.framesAccepted}/{stability.framesCaptured} frames steady · {pct}% agreement
+          </span>
+        )}
+      </div>
+
+      <p className="text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+        {stability.note}
+      </p>
+
+      {isMultiFrame && spreadItems.length > 0 && (
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-[11.5px]">
+          {spreadItems.map((item) => (
+            <div key={item.label} className="rounded-xl bg-[var(--surface)] px-3 py-2">
+              <dt className="text-[var(--text-muted)]">{item.label}</dt>
+              <dd className="font-semibold text-[var(--text)] tabular-nums mt-0.5">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {stability.rejectionReasons.length > 0 && (
+        <p className="text-[12px] text-[var(--text-muted)]">
+          Excluded frames: {stability.rejectionReasons.join(' · ')}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function AnalysisMeasurementsBoard({ analysis }: { analysis: FaceAnalysisResult }) {
   const m = analysis.measurements;
   const unreliableById = new Map(

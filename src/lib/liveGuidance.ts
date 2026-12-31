@@ -111,34 +111,56 @@ export interface LiveGuidanceResult {
  *   that produced the strongest perspective skew.
  */
 export const LIVE_GUIDANCE_THRESHOLDS = {
-  minHeightRatio: 0.30,
-  maxHeightRatio: 0.66,
+  minHeightRatio: 0.32,
+  maxHeightRatio: 0.60,
   minWidthRatio: 0.17,
-  maxWidthRatio: 0.68,
-  centerXTolerance: 0.15,
-  centerYTolerance: 0.17,
+  maxWidthRatio: 0.62,
+  centerXTolerance: 0.13,
+  centerYTolerance: 0.14,
   targetCenterY: 0.48,
-  edgeMarginRatio: 0.025,
-  maxYawAsymmetry: 0.16,
-  maxYawAngleDeg: 21,
-  maxRollDeg: 10.5,
+  edgeMarginRatio: 0.03,
+  maxYawAsymmetry: 0.13,
+  maxYawAngleDeg: 16,
+  maxRollDeg: 7.0,
   /** Neutral MediaPipe nose-tip vertical ratio between eye midpoint and chin. */
-  minPitchRatio: 0.23,
-  maxPitchRatio: 0.54,
-  /** Minimum central-ellipse Laplacian variance on a ~360 px live frame. */
-  minLiveSharpnessScore: 16,
+  minPitchRatio: 0.29,
+  maxPitchRatio: 0.46,
+  /** Minimum central-ellipse Laplacian variance matching post-capture blurry cutoff. */
+  minLiveSharpnessScore: 28,
   /** Max normalized frame-to-frame shift allowed before flagging motion. */
   maxCenterMotionDelta: 0.038,
   maxSizeMotionDelta: 0.044,
   maxRollMotionDeltaDeg: 5.5,
 } as const;
 
+/** Target oval geometry expressed as fractions of the standardized frame. */
+export const OVAL_GUIDE_GEOMETRY = {
+  targetCenterY: LIVE_GUIDANCE_THRESHOLDS.targetCenterY,
+  targetHeightRatio: 0.50,
+  aspectRatio: 3 / 4,
+} as const;
+
 /**
  * Yaw is estimated from cheekbone z-depth and runs noticeably noisier than
  * roll, so cross-frame yaw tolerance is slightly looser than the 5.5° roll
- * motion tolerance. A real head turn within 200 ms exceeds this quickly.
+ * motion tolerance. A real head turn within a burst exceeds this quickly.
  */
 export const MAX_CAPTURE_YAW_DELTA_DEG = 6;
+/** Maximum allowed chin up/down pitch ratio shift across frames in one burst. */
+export const MAX_CAPTURE_PITCH_DELTA = 0.06;
+
+/**
+ * Maximum acceptable max − min dispersion across accepted frames in a single
+ * burst. Captures fluctuating beyond these limits are rejected as unstable
+ * instead of silently averaging incompatible measurements.
+ */
+export const MAX_METRIC_SPREAD_THRESHOLDS = {
+  heightToWidth: 0.08,
+  foreheadToCheek: 0.06,
+  jawToCheek: 0.06,
+  chinTaper: 0.07,
+  contourAngleDeg: 10,
+} as const;
 
 export interface CaptureFrameMetrics {
   centerXRatio: number;
@@ -147,35 +169,65 @@ export interface CaptureFrameMetrics {
   heightRatio: number;
   rollDeg: number;
   yawAngleDeg: number;
+  pitchRatio?: number;
+}
+
+export interface FrameCompatibilityResult {
+  compatible: boolean;
+  reason?: string;
+}
+
+/**
+ * Explains why a secondary frame is rejected from median combination, checking
+ * center shift, apparent distance change, roll, yaw, and (when provided) pitch.
+ */
+export function evaluateCaptureFrameCompatibility(
+  primary: CaptureFrameMetrics,
+  frame: CaptureFrameMetrics
+): FrameCompatibilityResult {
+  const centerDelta = Math.hypot(
+    frame.centerXRatio - primary.centerXRatio,
+    frame.centerYRatio - primary.centerYRatio
+  );
+  if (centerDelta > LIVE_GUIDANCE_THRESHOLDS.maxCenterMotionDelta) {
+    return { compatible: false, reason: 'face shifted position' };
+  }
+  const sizeDelta = Math.max(
+    Math.abs(frame.widthRatio - primary.widthRatio),
+    Math.abs(frame.heightRatio - primary.heightRatio)
+  );
+  if (sizeDelta > LIVE_GUIDANCE_THRESHOLDS.maxSizeMotionDelta) {
+    return { compatible: false, reason: 'camera distance changed' };
+  }
+  const rollDelta = Math.abs(frame.rollDeg - primary.rollDeg);
+  if (rollDelta > LIVE_GUIDANCE_THRESHOLDS.maxRollMotionDeltaDeg) {
+    return { compatible: false, reason: 'head tilted' };
+  }
+  const yawDelta = Math.abs(frame.yawAngleDeg - primary.yawAngleDeg);
+  if (yawDelta > MAX_CAPTURE_YAW_DELTA_DEG) {
+    return { compatible: false, reason: 'head rotated left or right' };
+  }
+  if (
+    typeof primary.pitchRatio === 'number' &&
+    typeof frame.pitchRatio === 'number' &&
+    Math.abs(frame.pitchRatio - primary.pitchRatio) > MAX_CAPTURE_PITCH_DELTA
+  ) {
+    return { compatible: false, reason: 'chin angle shifted up or down' };
+  }
+  return { compatible: true };
 }
 
 /**
  * Decides whether a secondary capture frame may be combined with the primary
  * frame. Reuses the proven live-motion tolerances (center 0.038 / size 0.044 /
- * roll 5.5°) plus the yaw tolerance above — frames outside these bounds are
- * treated as different poses and must never be median-blended.
+ * roll 5.5°) plus yaw and optional pitch tolerances — frames outside these
+ * bounds are treated as different poses and must never be median-blended.
  */
 export function areCaptureFramesCompatible(
   primary: CaptureFrameMetrics,
   frame: CaptureFrameMetrics
 ): boolean {
-  const centerDelta = Math.hypot(
-    frame.centerXRatio - primary.centerXRatio,
-    frame.centerYRatio - primary.centerYRatio
-  );
-  const sizeDelta = Math.max(
-    Math.abs(frame.widthRatio - primary.widthRatio),
-    Math.abs(frame.heightRatio - primary.heightRatio)
-  );
-  const rollDelta = Math.abs(frame.rollDeg - primary.rollDeg);
-  const yawDelta = Math.abs(frame.yawAngleDeg - primary.yawAngleDeg);
-
-  return (
-    centerDelta <= LIVE_GUIDANCE_THRESHOLDS.maxCenterMotionDelta &&
-    sizeDelta <= LIVE_GUIDANCE_THRESHOLDS.maxSizeMotionDelta &&
-    rollDelta <= LIVE_GUIDANCE_THRESHOLDS.maxRollMotionDeltaDeg &&
-    yawDelta <= MAX_CAPTURE_YAW_DELTA_DEG
-  );
+  return evaluateCaptureFrameCompatibility(primary, frame).compatible;
 }
 
 export function createInitialGuidance(): LiveGuidanceResult {
@@ -210,9 +262,9 @@ function isLightingAcceptable(lighting: LightingAssessment | null): boolean {
 
 function isSharpnessAcceptable(sharpness: SharpnessAssessment | null): boolean {
   if (!sharpness || sharpness.status === 'unavailable') return false;
-  return !(
-    sharpness.status === 'blurry' &&
-    sharpness.score < LIVE_GUIDANCE_THRESHOLDS.minLiveSharpnessScore
+  return (
+    sharpness.status !== 'blurry' &&
+    sharpness.score >= LIVE_GUIDANCE_THRESHOLDS.minLiveSharpnessScore
   );
 }
 
@@ -452,8 +504,9 @@ export function evaluateLiveGuidance(params: {
   const lightingOk = isLightingAcceptable(lighting);
   const isBlurry =
     sharpness !== null &&
-    sharpness.status === 'blurry' &&
-    sharpness.score < LIVE_GUIDANCE_THRESHOLDS.minLiveSharpnessScore;
+    (sharpness.status === 'blurry' ||
+      (sharpness.status !== 'unavailable' &&
+        sharpness.score < LIVE_GUIDANCE_THRESHOLDS.minLiveSharpnessScore));
   const sharpnessOk = isSharpnessAcceptable(sharpness) && !motion.isMoving;
 
   const metrics: LiveGuidanceMetrics = {
@@ -525,10 +578,10 @@ export function evaluateLiveGuidance(params: {
     primaryMessage = 'Keep your head level.';
   } else if (isLookingUp) {
     code = 'pitch_down';
-    primaryMessage = 'Lower your chin slightly.';
+    primaryMessage = 'Lower your chin slightly and keep the camera at eye level.';
   } else if (isLookingDown) {
     code = 'pitch_up';
-    primaryMessage = 'Raise your chin slightly.';
+    primaryMessage = 'Raise your chin slightly and keep the camera at eye level.';
   } else if (!lighting || lighting.status === 'unavailable') {
     code = 'lighting_unavailable';
     primaryMessage = 'Lighting check unavailable — face a steady light source.';

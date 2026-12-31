@@ -137,6 +137,8 @@ export interface LightingAssessment {
 export interface PoseAssessment {
   rollDeg: number;
   yawAsymmetry: number;
+  /** Optional normalized nose-tip vertical ratio (low = chin up, high = chin down). */
+  pitchRatio?: number;
   status: 'centered' | 'mild_tilt' | 'strong_turn';
   note: string;
 }
@@ -267,6 +269,39 @@ export interface FaceResolutionMetrics {
   effectiveFaceBox: FaceBoundingBox;
 }
 
+export interface CaptureMetricSpread {
+  heightToWidth: number;
+  foreheadToCheek: number;
+  jawToCheek: number;
+  chinTaper: number;
+  contourAngleDeg: number | null;
+}
+
+export interface CaptureStabilitySummary {
+  source: 'camera' | 'upload';
+  framesCaptured: number;
+  framesAccepted: number;
+  framesRejected: number;
+  rejectionReasons: string[];
+  /** Fraction of accepted frames whose individual leading shape matches the majority/winner (0–1). */
+  frameAgreementRatio: number;
+  /** Distinct primary shapes predicted across accepted frames. */
+  distinctShapes: FaceShapeId[];
+  /** Max − min range across accepted frames for each weighted ratio. */
+  metricSpread: CaptureMetricSpread;
+  status: 'reliable' | 'borderline' | 'single_frame';
+  /** Original frame index (in the capture burst) selected as the analyzed anchor frame. */
+  anchorFrameIndex?: number;
+  /** Flags close-up framing where 2D lens perspective distortion rises. */
+  perspectiveRisk: 'normal' | 'close_up';
+  /** Normalized face height ÷ frame height on the primary analyzed frame. */
+  frameFaceHeightRatio: number;
+  /** Persisted note if the user manually bypassed a live-guidance warning. */
+  manualOverrideWarning?: string;
+  /** Actionable plain-language summary of capture reliability. */
+  note: string;
+}
+
 export interface FaceAnalysisResult {
   analyzedAt: number;
   engine: string;
@@ -293,6 +328,7 @@ export interface FaceAnalysisResult {
   pose: PoseAssessment;
   sharpness?: SharpnessAssessment;
   reliability?: MeasurementReliability;
+  captureStability?: CaptureStabilitySummary;
   warnings: string[];
 }
 
@@ -305,9 +341,9 @@ export interface UploadedPhotoState {
   source: 'upload' | 'camera';
   mimeType: string;
   /**
-   * Camera captures only: the two extra frames grabbed ~200 ms after the
-   * primary frame, used to stabilize measurements via median combination.
-   * Uploads omit this and fall back to single-frame analysis.
+   * Camera captures only: extra frames grabbed during a short burst after the
+   * initial frame, used to select the sharpest anchor frame and stabilize
+   * measurements via median combination. Uploads omit this and use single-frame analysis.
    */
   analysisFrameUrls?: string[];
   analysis?: FaceAnalysisResult | null;

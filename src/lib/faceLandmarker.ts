@@ -5,6 +5,7 @@ import {
   calculateFacialMeasurements,
   classifyFaceShape,
   computeFaceBoundingBox,
+  computeMeasurementSpread,
   CONFIDENCE_SCORE_BANDS,
   medianFacialMeasurements,
 } from '@/lib/faceGeometry';
@@ -14,18 +15,23 @@ import {
   checkLandmarkCompleteness,
   estimateYawAngleDeg,
   evaluatePortraitQuality,
+  PERSPECTIVE_CLOSE_UP_HEIGHT_RATIO,
+  PERSPECTIVE_CLOSE_UP_WIDTH_RATIO,
   type QualityGateOutcome,
 } from '@/lib/faceQuality';
 import { drawFrameToCanvas } from '@/lib/imagePreprocessing';
 import {
-  areCaptureFramesCompatible,
+  evaluateCaptureFrameCompatibility,
+  MAX_METRIC_SPREAD_THRESHOLDS,
   type CaptureFrameMetrics,
 } from '@/lib/liveGuidance';
 import type {
   AnalysisErrorCode,
+  CaptureStabilitySummary,
   FaceAnalysisResult,
   FaceBoundingBox,
   FaceResolutionMetrics,
+  FaceShapeId,
   FacialMeasurements,
   LightingAssessment,
   NormalizedLandmarkPoint,
@@ -34,6 +40,8 @@ import type {
 } from '@/types/styling';
 
 const LOCAL_WASM_PATH = '/mediapipe/wasm';
+const CDN_WASM_FALLBACK =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm';
 const LOCAL_MODEL_PATH = '/mediapipe/face_landmarker.task';
 const CDN_MODEL_FALLBACK =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
@@ -55,6 +63,8 @@ export type AnalysisStage =
 
 let cachedLandmarker: FaceLandmarker | null = null;
 let cachedDelegate: 'GPU' | 'CPU' = 'CPU';
+let cachedWasmPath: string = LOCAL_WASM_PATH;
+let cachedModelPath: string = LOCAL_MODEL_PATH;
 let loadingPromise: Promise<{ instance: FaceLandmarker; delegate: 'GPU' | 'CPU' }> | null = null;
 
 const TFLITE_INFO_PATTERN = /^(?:INFO:\s*)?Created TensorFlow Lite XNNPACK delegate/i;
@@ -108,13 +118,14 @@ function withTfliteInfoDemoted<T>(fn: () => T): T {
 }
 
 async function createLandmarkerWithDelegate(
+  wasmPath: string,
   modelAssetPath: string,
   delegate: 'GPU' | 'CPU'
 ): Promise<FaceLandmarker> {
   const { FilesetResolver, FaceLandmarker: MpFaceLandmarker } = await import(
     '@mediapipe/tasks-vision'
   );
-  const vision = await FilesetResolver.forVisionTasks(LOCAL_WASM_PATH);
+  const vision = await FilesetResolver.forVisionTasks(wasmPath);
 
   return withTfliteInfoDemoted(() =>
     MpFaceLandmarker.createFromOptions(vision, {
@@ -147,19 +158,24 @@ async function getFaceLandmarker(): Promise<{
   }
 
   loadingPromise = (async () => {
+    const wasmPaths = [LOCAL_WASM_PATH, CDN_WASM_FALLBACK];
     const modelPaths = [LOCAL_MODEL_PATH, CDN_MODEL_FALLBACK];
     const delegates: Array<'GPU' | 'CPU'> = ['GPU', 'CPU'];
     let lastError: unknown;
 
-    for (const modelPath of modelPaths) {
-      for (const delegate of delegates) {
-        try {
-          const instance = await createLandmarkerWithDelegate(modelPath, delegate);
-          cachedLandmarker = instance;
-          cachedDelegate = delegate;
-          return { instance, delegate };
-        } catch (err) {
-          lastError = err;
+    for (const wasmPath of wasmPaths) {
+      for (const modelPath of modelPaths) {
+        for (const delegate of delegates) {
+          try {
+            const instance = await createLandmarkerWithDelegate(wasmPath, modelPath, delegate);
+            cachedLandmarker = instance;
+            cachedDelegate = delegate;
+            cachedWasmPath = wasmPath;
+            cachedModelPath = modelPath;
+            return { instance, delegate };
+          } catch (err) {
+            lastError = err;
+          }
         }
       }
     }
@@ -216,7 +232,11 @@ export async function detectLiveFrame(
   } catch (err) {
     if (delegate === 'GPU') {
       disposeFaceLandmarker();
-      const cpuInstance = await createLandmarkerWithDelegate(LOCAL_MODEL_PATH, 'CPU');
+      const cpuInstance = await createLandmarkerWithDelegate(
+        cachedWasmPath,
+        cachedModelPath,
+        'CPU'
+      );
       cachedLandmarker = cpuInstance;
       cachedDelegate = 'CPU';
       detectionResult = withTfliteInfoDemoted(() => cpuInstance.detect(sourceCanvas));
@@ -369,7 +389,11 @@ async function detectFrameLandmarks(
     // If GPU delegate fails at runtime (e.g. context lost), retry once on CPU
     if (delegate === 'GPU') {
       disposeFaceLandmarker();
-      const cpuInstance = await createLandmarkerWithDelegate(LOCAL_MODEL_PATH, 'CPU');
+      const cpuInstance = await createLandmarkerWithDelegate(
+        cachedWasmPath,
+        cachedModelPath,
+        'CPU'
+      );
       cachedLandmarker = cpuInstance;
       cachedDelegate = 'CPU';
       detectionResult = withTfliteInfoDemoted(() => cpuInstance.detect(inferenceCanvas));
@@ -496,13 +520,93 @@ function captureFrameMetrics(frame: EvaluatedFrame): CaptureFrameMetrics {
     heightRatio: frame.faceBox.height / frame.imageHeight,
     rollDeg: frame.pose.rollDeg,
     yawAngleDeg: estimateYawAngleDeg(frame.landmarks),
+    pitchRatio: frame.pose.pitchRatio,
   };
+}
+
+/**
+ * Ranks valid frames in a camera burst so the cleanest frame — rather than
+ * blindly frame 0 — anchors pose/lighting/sharpness checks and overlays.
+ */
+function scoreAnchorFrame(frame: EvaluatedFrame): number {
+  const lightingBonus =
+    frame.lighting.status === 'optimal'
+      ? 35
+      : frame.lighting.status === 'unavailable'
+        ? 0
+        : 12;
+  const cropBonus = frame.qualityGate.reliability.cropStatus === 'clear' ? 20 : 0;
+  const sharpBonus =
+    frame.sharpness.status === 'sharp'
+      ? 25 + Math.min(15, Math.max(0, (frame.sharpness.score - 85) / 16))
+      : frame.sharpness.status === 'soft'
+        ? 12
+        : 0;
+  const rollPenalty = Math.min(20, Math.abs(frame.pose.rollDeg) * 1.6);
+  const yawPenalty = Math.min(20, estimateYawAngleDeg(frame.landmarks) * 1.2);
+  const pitchPenalty =
+    typeof frame.pose.pitchRatio === 'number'
+      ? Math.min(18, Math.abs(frame.pose.pitchRatio - 0.36) * 90)
+      : 0;
+  return lightingBonus + cropBonus + sharpBonus - rollPenalty - yawPenalty - pitchPenalty;
+}
+
+function resolveLightingWeightScale(lighting: LightingAssessment): number {
+  if (lighting.status === 'optimal') return 1;
+  if (lighting.status === 'unavailable') return 0.85;
+  if (
+    (lighting.status === 'dim' && lighting.meanLuma < 42) ||
+    (lighting.status === 'bright' && lighting.meanLuma > 232) ||
+    (lighting.status === 'uneven' && lighting.leftRightDiff > 80)
+  ) {
+    return 0.55;
+  }
+  return 0.78;
+}
+
+function resolvePerspectiveRisk(frame: EvaluatedFrame): 'normal' | 'close_up' {
+  const hRatio = frame.imageHeight > 0 ? frame.faceBox.height / frame.imageHeight : 0;
+  const wRatio = frame.imageWidth > 0 ? frame.faceBox.width / frame.imageWidth : 0;
+  return hRatio > PERSPECTIVE_CLOSE_UP_HEIGHT_RATIO || wRatio > PERSPECTIVE_CLOSE_UP_WIDTH_RATIO
+    ? 'close_up'
+    : 'normal';
+}
+
+function formatSpreadRejection(
+  spread: ReturnType<typeof computeMeasurementSpread>
+): string | null {
+  if (spread.heightToWidth > MAX_METRIC_SPREAD_THRESHOLDS.heightToWidth) {
+    return `height-to-width fluctuated by ${spread.heightToWidth.toFixed(2)}`;
+  }
+  if (spread.foreheadToCheek > MAX_METRIC_SPREAD_THRESHOLDS.foreheadToCheek) {
+    return `forehead-to-cheek ratio fluctuated by ${spread.foreheadToCheek.toFixed(2)}`;
+  }
+  if (spread.jawToCheek > MAX_METRIC_SPREAD_THRESHOLDS.jawToCheek) {
+    return `jaw-to-cheek ratio fluctuated by ${spread.jawToCheek.toFixed(2)}`;
+  }
+  if (spread.chinTaper > MAX_METRIC_SPREAD_THRESHOLDS.chinTaper) {
+    return `chin taper fluctuated by ${spread.chinTaper.toFixed(2)}`;
+  }
+  if (
+    spread.contourAngleDeg !== null &&
+    spread.contourAngleDeg > MAX_METRIC_SPREAD_THRESHOLDS.contourAngleDeg
+  ) {
+    return `contour angle fluctuated by ${spread.contourAngleDeg.toFixed(1)}°`;
+  }
+  return null;
 }
 
 function buildAnalysisResult(
   frame: EvaluatedFrame,
-  classification: ReturnType<typeof classifyFaceShape>
+  classification: ReturnType<typeof classifyFaceShape>,
+  captureStability: CaptureStabilitySummary
 ): FaceAnalysisResult {
+  const warnings =
+    captureStability.manualOverrideWarning &&
+    !frame.qualityGate.warnings.includes(captureStability.manualOverrideWarning)
+      ? [captureStability.manualOverrideWarning, ...frame.qualityGate.warnings]
+      : frame.qualityGate.warnings;
+
   return {
     analyzedAt: Date.now(),
     engine: 'MediaPipe Face Landmarker (on-device)',
@@ -525,7 +629,8 @@ function buildAnalysisResult(
     pose: frame.pose,
     sharpness: frame.sharpness,
     reliability: frame.qualityGate.reliability,
-    warnings: frame.qualityGate.warnings,
+    captureStability,
+    warnings,
   };
 }
 
@@ -534,6 +639,8 @@ export async function analyzePortraitFromUrl(
   options?: {
     onStage?: (stage: AnalysisStage) => void;
     isCancelled?: () => boolean;
+    source?: 'camera' | 'upload';
+    manualOverrideWarning?: string | null;
   }
 ): Promise<FaceAnalysisResult> {
   const emit = (stage: AnalysisStage) => options?.onStage?.(stage);
@@ -575,29 +682,53 @@ export async function analyzePortraitFromUrl(
     extraPenalty: frame.qualityGate.extraPenalty,
     confidenceCap: frame.qualityGate.confidenceCap,
     unreliableMeasurements: frame.qualityGate.reliability.unreliableMeasurements,
+    lightingWeightScale: resolveLightingWeightScale(frame.lighting),
   });
 
-  return buildAnalysisResult(frame, classification);
+  const perspectiveRisk = resolvePerspectiveRisk(frame);
+  const frameFaceHeightRatio =
+    frame.imageHeight > 0 ? Math.round((frame.faceBox.height / frame.imageHeight) * 1000) / 1000 : 0;
+
+  const captureStability: CaptureStabilitySummary = {
+    source: options?.source ?? 'upload',
+    framesCaptured: 1,
+    framesAccepted: 1,
+    framesRejected: 0,
+    rejectionReasons: [],
+    frameAgreementRatio: 1,
+    distinctShapes: classification.primaryShape ? [classification.primaryShape] : [],
+    metricSpread: computeMeasurementSpread([frame.measurements]),
+    status: 'single_frame',
+    anchorFrameIndex: 0,
+    perspectiveRisk,
+    frameFaceHeightRatio,
+    manualOverrideWarning: options?.manualOverrideWarning ?? undefined,
+    note:
+      perspectiveRisk === 'close_up'
+        ? 'Single photo analyzed with close-up framing. Stepping back slightly or using multi-frame live camera capture can improve consistency.'
+        : 'Single uploaded photograph analyzed. Multi-frame live camera capture adds frame-to-frame stability verification.',
+  };
+
+  return buildAnalysisResult(frame, classification, captureStability);
 }
 
 /**
  * Multi-frame camera analysis: runs the exact same per-frame pipeline on each
- * captured frame, keeps only frames geometrically compatible with the primary
- * frame (same pose/position within the proven live-motion tolerances), then
- * classifies from the element-wise median of their measurements so random
- * landmark jitter cancels out. Lighting, blur, pose and image-quality checks
- * all still come from the primary frame — nothing is relaxed.
+ * captured frame, chooses the highest-quality valid frame as the anchor (not
+ * blindly frame 0), keeps only frames compatible in position, size, roll, yaw,
+ * and pitch, checks measurement dispersion across frames, and classifies from
+ * the element-wise median of their measurements.
  *
- * If fewer than two frames are compatible the capture is rejected with
- * `unstable_capture` (requesting another capture) instead of being averaged.
- * If individually-ranked frames disagree with the median winner, confidence is
- * honestly capped at `borderline`.
+ * If fewer than two frames are compatible or ratios fluctuate beyond reasonable
+ * limits, the capture is rejected with `unstable_capture` and an actionable
+ * reason instead of reporting misleading measurements.
  */
 export async function analyzePortraitFromFrames(
   frameUrls: string[],
   options?: {
     onStage?: (stage: AnalysisStage) => void;
     isCancelled?: () => boolean;
+    manualOverrideWarning?: string | null;
   }
 ): Promise<FaceAnalysisResult> {
   if (frameUrls.length === 0) {
@@ -618,8 +749,7 @@ export async function analyzePortraitFromFrames(
     throw new FacialAnalysisError('model_error', 'Analysis cancelled.');
   }
 
-  const primaryImg = imgs[0];
-  if (!primaryImg.naturalWidth || !primaryImg.naturalHeight) {
+  if (!imgs[0].naturalWidth || !imgs[0].naturalHeight) {
     throw new FacialAnalysisError(
       'unsupported_image',
       'Image dimensions could not be verified.'
@@ -634,72 +764,106 @@ export async function analyzePortraitFromFrames(
   emit('detecting_landmarks');
   await yieldFrame();
 
-  const primaryDetected = await detectFrameLandmarks(
-    instance,
-    delegate,
-    primaryImg,
-    cancelled
-  );
+  const validFrames: Array<{ index: number; frame: EvaluatedFrame }> = [];
+  const rejectionReasons = new Set<string>();
+  let lastFatalError: FacialAnalysisError | null = null;
 
-  emit('calculating_proportions');
-  await yieldFrame();
-
-  const primary = evaluateDetectedFrame(primaryImg, primaryDetected);
-
-  // Secondary frames are accepted only when they pass the same detection and
-  // quality rules AND stay compatible with the primary frame's pose/position.
-  const primaryMetrics = captureFrameMetrics(primary);
-  const compatible: EvaluatedFrame[] = [primary];
-
-  for (let i = 1; i < imgs.length; i += 1) {
+  for (let i = 0; i < imgs.length; i += 1) {
     if (cancelled()) {
       throw new FacialAnalysisError('model_error', 'Analysis cancelled.');
     }
-    let secondary: EvaluatedFrame;
     try {
-      const secondaryDetected = await detectFrameLandmarks(
-        instance,
-        delegate,
-        imgs[i],
-        cancelled
-      );
-      secondary = evaluateDetectedFrame(imgs[i], secondaryDetected);
+      const detected = await detectFrameLandmarks(instance, delegate, imgs[i], cancelled);
+      const evaluated = evaluateDetectedFrame(imgs[i], detected);
+      if (evaluated.pose.status === 'strong_turn') {
+        rejectionReasons.add('head turned too far');
+        continue;
+      }
+      validFrames.push({ index: i, frame: evaluated });
     } catch (err) {
-      // A frame that fails detection or a quality gate is incompatible with
-      // the primary frame — skip it. Cancellation and unexpected errors
-      // still propagate.
       if (err instanceof FacialAnalysisError && err.code !== 'model_error') {
+        lastFatalError = err;
+        rejectionReasons.add(
+          err.code === 'partial_crop'
+            ? 'face moved near frame edge'
+            : err.code === 'extreme_pose'
+              ? 'head angle too turned or tilted'
+              : err.code === 'unstable_capture'
+                ? 'frame too blurry'
+                : err.code === 'no_face'
+                  ? 'face left the frame'
+                  : err.code === 'multiple_faces'
+                    ? 'multiple faces entered frame'
+                    : 'landmarks briefly lost'
+        );
         continue;
       }
       throw err;
     }
-    if (secondary.pose.status === 'strong_turn') {
-      continue;
-    }
-    if (!areCaptureFramesCompatible(primaryMetrics, captureFrameMetrics(secondary))) {
-      continue;
-    }
-    compatible.push(secondary);
   }
+
+  emit('calculating_proportions');
+  await yieldFrame();
 
   if (cancelled()) {
     throw new FacialAnalysisError('model_error', 'Analysis cancelled.');
   }
 
-  if (compatible.length < 2) {
-    throw new FacialAnalysisError(
-      'unstable_capture',
-      'Your face moved between the captured frames, so a steady measurement could not be formed. Please hold still and capture again.'
+  if (validFrames.length === 0) {
+    throw (
+      lastFatalError ??
+      new FacialAnalysisError(
+        'unstable_capture',
+        'No clear frontal frame was captured. Please hold still facing the camera and try again.'
+      )
     );
   }
 
-  const measurements = medianFacialMeasurements(
-    compatible.map((f) => f.measurements)
+  // Pick the highest-quality valid frame as the anchor instead of blindly frame 0.
+  const rankedFrames = [...validFrames].sort(
+    (a, b) => scoreAnchorFrame(b.frame) - scoreAnchorFrame(a.frame)
   );
+  const primaryEntry = rankedFrames[0];
+  const primary = primaryEntry.frame;
+  const primaryMetrics = captureFrameMetrics(primary);
+  const compatible: EvaluatedFrame[] = [primary];
+
+  for (let i = 1; i < rankedFrames.length; i += 1) {
+    const candidate = rankedFrames[i].frame;
+    const check = evaluateCaptureFrameCompatibility(primaryMetrics, captureFrameMetrics(candidate));
+    if (!check.compatible) {
+      if (check.reason) rejectionReasons.add(check.reason);
+      continue;
+    }
+    compatible.push(candidate);
+  }
+
+  if (compatible.length < 2) {
+    const reasonText =
+      rejectionReasons.size > 0
+        ? ` (${Array.from(rejectionReasons).slice(0, 2).join('; ')})`
+        : '';
+    throw new FacialAnalysisError(
+      'unstable_capture',
+      `Frames were not steady enough to produce a reliable measurement${reasonText}. Keep your head centered, chin level, and hold still while capturing again.`
+    );
+  }
+
+  const metricSpread = computeMeasurementSpread(compatible.map((f) => f.measurements));
+  const spreadIssue = formatSpreadRejection(metricSpread);
+  if (spreadIssue) {
+    throw new FacialAnalysisError(
+      'unstable_capture',
+      `Measurements varied too widely across frames (${spreadIssue}). Hold still in even lighting and capture again for a dependable result.`
+    );
+  }
+
+  const measurements = medianFacialMeasurements(compatible.map((f) => f.measurements));
   const qualityAdjustment = {
     extraPenalty: primary.qualityGate.extraPenalty,
     confidenceCap: primary.qualityGate.confidenceCap,
     unreliableMeasurements: primary.qualityGate.reliability.unreliableMeasurements,
+    lightingWeightScale: resolveLightingWeightScale(primary.lighting),
   };
 
   let classification = classifyFaceShape(
@@ -709,16 +873,45 @@ export async function analyzePortraitFromFrames(
     qualityAdjustment
   );
 
-  // Honest downgrade: if ranking the frames individually disagrees with the
-  // median winner, never imply more certainty than the frames support.
-  const frameShapes = new Set(
-    compatible.map(
+  // Rank each accepted frame individually to measure real shape agreement.
+  const frameShapeList: FaceShapeId[] = compatible
+    .map(
       (f) =>
-        classifyFaceShape(f.measurements, primary.pose, primary.lighting, qualityAdjustment)
-          .primaryShape
+        classifyFaceShape(f.measurements, f.pose, f.lighting, {
+          ...qualityAdjustment,
+          lightingWeightScale: resolveLightingWeightScale(f.lighting),
+        }).primaryShape
     )
-  );
-  if (frameShapes.size > 1) {
+    .filter((s): s is FaceShapeId => s !== null);
+
+  const distinctShapes = Array.from(new Set(frameShapeList));
+  const shapeCounts = new Map<FaceShapeId, number>();
+  for (const s of frameShapeList) {
+    shapeCounts.set(s, (shapeCounts.get(s) ?? 0) + 1);
+  }
+  const winningCount = classification.primaryShape
+    ? shapeCounts.get(classification.primaryShape) ?? 0
+    : 0;
+  const frameAgreementRatio =
+    frameShapeList.length > 0
+      ? Math.round((winningCount / frameShapeList.length) * 100) / 100
+      : 0;
+
+  const hasShapeDisagreement = distinctShapes.length > 1;
+  const perspectiveRisk = resolvePerspectiveRisk(primary);
+  const frameFaceHeightRatio =
+    primary.imageHeight > 0
+      ? Math.round((primary.faceBox.height / primary.imageHeight) * 1000) / 1000
+      : 0;
+  const hasManualOverride = Boolean(options?.manualOverrideWarning);
+  const isBorderlineStability =
+    hasShapeDisagreement ||
+    compatible.length < Math.min(3, imgs.length) ||
+    hasManualOverride ||
+    perspectiveRisk === 'close_up' ||
+    primary.qualityGate.reliability.overall === 'low';
+
+  if (hasShapeDisagreement) {
     classification = {
       ...classification,
       confidenceLevel: 'borderline',
@@ -728,10 +921,36 @@ export async function analyzePortraitFromFrames(
       ),
       limitations: [
         ...classification.limitations,
-        'Frame agreement: the captured frames did not all rank the same leading shape, so confidence is reported as borderline. Capturing again at the guided distance may give a steadier reading.',
+        `Frame agreement: ${winningCount} of ${compatible.length} steady frames agreed on the leading shape (readings split between ${distinctShapes.join(' and ')}), so confidence is reported as borderline.`,
       ],
     };
   }
 
-  return buildAnalysisResult({ ...primary, measurements }, classification);
+  const rejectionList = Array.from(rejectionReasons);
+  const stabilityNote = hasShapeDisagreement
+    ? `Frames were split between ${distinctShapes.join(' and ')} (${winningCount}/${compatible.length} aligned). Your proportions sit near a boundary — retrying at arm’s length in even light can help confirm.`
+    : perspectiveRisk === 'close_up'
+      ? `${compatible.length} of ${imgs.length} frames aligned steadily, but close-up distance can subtly skew facial ratios. Step back slightly if comparing across captures.`
+      : compatible.length < Math.min(3, imgs.length)
+        ? `Only ${compatible.length} of ${imgs.length} captured frames stayed steady${rejectionList.length > 0 ? ` (${rejectionList[0]})` : ''}. Retake while holding still for stronger verification.`
+        : `All ${compatible.length} accepted frames aligned consistently (${Math.round(frameAgreementRatio * 100)}% shape agreement).`;
+
+  const captureStability: CaptureStabilitySummary = {
+    source: 'camera',
+    framesCaptured: imgs.length,
+    framesAccepted: compatible.length,
+    framesRejected: Math.max(0, imgs.length - compatible.length),
+    rejectionReasons: rejectionList,
+    frameAgreementRatio,
+    distinctShapes,
+    metricSpread,
+    status: isBorderlineStability ? 'borderline' : 'reliable',
+    anchorFrameIndex: primaryEntry.index,
+    perspectiveRisk,
+    frameFaceHeightRatio,
+    manualOverrideWarning: options?.manualOverrideWarning ?? undefined,
+    note: stabilityNote,
+  };
+
+  return buildAnalysisResult({ ...primary, measurements }, classification, captureStability);
 }

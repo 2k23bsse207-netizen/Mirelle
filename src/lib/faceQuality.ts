@@ -32,6 +32,27 @@ export const EXTREME_YAW_ANGLE_DEG = 38;
 export const EXTREME_ROLL_DEG = 35;
 
 /**
+ * Post-capture vertical head-pitch warning thresholds (nose-tip vertical ratio
+ * between eye midpoint and chin; straight-on faces typically sit ~0.31–0.44).
+ * Non-fatal: warns honestly and caps confidence when chin is noticeably lifted or tucked.
+ */
+export const PITCH_WARN_MIN_RATIO = 0.29;
+export const PITCH_WARN_MAX_RATIO = 0.46;
+
+/**
+ * Severe blur floor below which jaw, temple, and chin edges lose dependable
+ * definition even on a full-resolution portrait capture.
+ */
+export const SEVERE_BLUR_REJECT_SCORE = 12;
+
+/**
+ * Normalized framing threshold above which 2D close-up wide-angle lens
+ * perspective begins to noticeably alter apparent cheek/jaw/length ratios.
+ */
+export const PERSPECTIVE_CLOSE_UP_HEIGHT_RATIO = 0.66;
+export const PERSPECTIVE_CLOSE_UP_WIDTH_RATIO = 0.68;
+
+/**
  * Computes approximate 3D head yaw angle (degrees from straight-on) using
  * MediaPipe's normalized cheekbone coordinates (x and z share image-width scale).
  * Catches near-90° side profiles where 2D nose-to-cheek distances can collapse.
@@ -230,7 +251,7 @@ export function assessSharpnessFromImage(
   box: FaceBoundingBox,
   targetCanvas?: HTMLCanvasElement
 ): SharpnessAssessment {
-  const maxSample = 96;
+  const maxSample = 160;
   const sampleW = Math.min(maxSample, Math.max(0, Math.round(box.width)));
   const sampleH = Math.min(maxSample, Math.max(0, Math.round(box.height)));
 
@@ -319,7 +340,7 @@ export function assessSharpnessFromImage(
       };
     }
 
-    if (score < 72) {
+    if (score < 85) {
       return {
         score,
         status: 'soft',
@@ -492,6 +513,33 @@ export function evaluatePortraitQuality(params: {
     };
   }
 
+  if (
+    sharpness.status === 'blurry' &&
+    sharpness.score < SEVERE_BLUR_REJECT_SCORE
+  ) {
+    return {
+      fatalError: {
+        code: 'unstable_capture',
+        message:
+          'This photo is too blurry for dependable facial measurements. Hold still, wipe the lens if hazy, and capture a sharper straight-on portrait.',
+      },
+      reliability: {
+        overall: 'low',
+        landmarksComplete: true,
+        cropStatus: crop.status,
+        croppedEdges: crop.croppedEdges,
+        outOfFrameRatio: crop.outOfFrameRatio,
+        isSmallFace: false,
+        sharpnessStatus: sharpness.status,
+        unreliableMeasurements: [],
+        summaryNote: 'Image focus is too blurry for dependable landmark edge detection.',
+      },
+      warnings: [sharpness.note],
+      confidenceCap: 'borderline',
+      extraPenalty: 25,
+    };
+  }
+
   // Non-fatal quality checks: allow analysis transparently with honest warnings & per-metric flags
   const warnings: string[] = [];
   let extraPenalty = 0;
@@ -587,18 +635,76 @@ export function evaluatePortraitQuality(params: {
     capTo('moderate');
   }
 
+  if (
+    typeof pose.pitchRatio === 'number' &&
+    (pose.pitchRatio < PITCH_WARN_MIN_RATIO || pose.pitchRatio > PITCH_WARN_MAX_RATIO)
+  ) {
+    warnings.push(
+      pose.pitchRatio < PITCH_WARN_MIN_RATIO
+        ? 'Your chin appears tilted upward, which compresses apparent face length and widens lower-face ratios. Keeping your chin level improves consistency.'
+        : 'Your chin appears tilted downward, which shifts forehead, cheek, and lower-contour proportions. Keeping your chin level improves consistency.'
+    );
+    extraPenalty += 6;
+    capTo('moderate');
+    addUnreliable(
+      'height_width',
+      'Height-to-width ratio',
+      'Vertical head pitch shifts apparent face height relative to cheekbone width.'
+    );
+    addUnreliable(
+      'lower_face_contour_angle',
+      'Lower-face contour angle',
+      'Lifting or tucking the chin alters perceived cheek-to-jaw-to-chin angle.'
+    );
+  }
+
+  const frameHeightRatio =
+    faceResolution.originalImageHeight > 0
+      ? faceBox.height / faceResolution.originalImageHeight
+      : 0;
+  const frameWidthRatio =
+    faceResolution.originalImageWidth > 0
+      ? faceBox.width / faceResolution.originalImageWidth
+      : 0;
+  if (
+    frameHeightRatio > PERSPECTIVE_CLOSE_UP_HEIGHT_RATIO ||
+    frameWidthRatio > PERSPECTIVE_CLOSE_UP_WIDTH_RATIO
+  ) {
+    warnings.push(
+      'Close-up framing detected: standing very close to a wide-angle phone or webcam lens can subtly exaggerate central features and narrow outer jaw/temple ratios. Stepping back to arm’s length gives steadier proportions.'
+    );
+    capTo('moderate');
+  }
+
+  const hasSevereExposure =
+    lighting.status === 'dim' && lighting.meanLuma < 42
+      ? true
+      : lighting.status === 'bright' && lighting.meanLuma > 232
+        ? true
+        : false;
+  const hasSevereSideShadow =
+    lighting.status === 'uneven' && lighting.leftRightDiff > 80;
+
   if (lighting.status === 'unavailable') {
     warnings.push(lighting.note);
     extraPenalty += 4;
     capTo('moderate');
   } else if (lighting.status !== 'optimal') {
     warnings.push(lighting.note);
-    if (lighting.status === 'dim' || lighting.status === 'bright') {
+    if (hasSevereExposure || hasSevereSideShadow) {
+      warnings.push(
+        hasSevereExposure
+          ? 'Extreme exposure lowers cheekbone and jaw edge certainty. Confidence is capped at borderline until retaken in softer frontal light.'
+          : 'Strong directional shadow across the face reduces bilateral certainty. Confidence is capped at borderline until retaken facing even light.'
+      );
+      extraPenalty += 12;
+      capTo('borderline');
+    } else {
+      // Moderate dim, bright, or directional lighting reduces measurement
+      // certainty via uniform weight attenuation & warnings rather than
+      // dropping 3–4 features and distorting remaining prototype distances.
+      extraPenalty += 6;
       capTo('moderate');
-      addUnreliable('jaw_width', 'Jaw width', 'Low or harsh exposure softens jaw edge contrast.');
-    } else if (lighting.status === 'uneven') {
-      capTo('moderate');
-      addUnreliable('cheekbone_width', 'Cheekbone width', 'Uneven side shadows can obscure subtle cheek contours.');
     }
   }
 
@@ -608,6 +714,8 @@ export function evaluatePortraitQuality(params: {
     sharpness.status === 'unavailable' ||
     pose.status === 'strong_turn' ||
     lighting.status === 'unavailable' ||
+    hasSevereExposure ||
+    hasSevereSideShadow ||
     (isSmallFace && (sharpness.status !== 'sharp' || lighting.status !== 'optimal'))
   ) {
     overall = 'low';

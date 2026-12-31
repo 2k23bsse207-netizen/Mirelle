@@ -17,6 +17,20 @@ const HERO_FACTS = [
   { value: '100%', label: 'On-device privacy' },
 ] as const;
 
+const HERO_CHAPTERS = [
+  { num: '01', label: 'Scan', start: 0, seek: 1.85 },
+  { num: '02', label: 'Measure', start: 4.25, seek: 5.65 },
+  { num: '03', label: 'Result', start: 6.78, seek: 7.85 },
+  { num: '04', label: 'Style', start: 8.95, seek: 9.85 },
+] as const;
+
+function chapterIndexForTime(time: number): number {
+  for (let i = HERO_CHAPTERS.length - 1; i >= 0; i--) {
+    if (time >= HERO_CHAPTERS[i].start) return i;
+  }
+  return 0;
+}
+
 export function InteractiveHero() {
   const prefersReducedMotion = useHydratedReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -26,6 +40,22 @@ export function InteractiveHero() {
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const [hasFrame, setHasFrame] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [activeChapter, setActiveChapter] = useState(1);
+
+  // Sync active chapter directly with live demo video playback;
+  // when reduced motion or poster fallback is active, reflect the poster frame (02 Measure).
+  useEffect(() => {
+    if (prefersReducedMotion || videoFailed || !hasFrame) {
+      setActiveChapter(1);
+    }
+  }, [hasFrame, prefersReducedMotion, videoFailed]);
+
+  const handleJumpToChapter = (idx: number) => {
+    const video = videoRef.current;
+    if (!video || !shouldLoadVideo || videoFailed || prefersReducedMotion) return;
+    setActiveChapter(idx);
+    video.currentTime = HERO_CHAPTERS[idx].seek;
+  };
 
   // Track visibility without delaying initial poster paint.
   useEffect(() => {
@@ -108,18 +138,50 @@ export function InteractiveHero() {
             transition={{ duration: prefersReducedMotion ? 0 : 0.45, ease: EASE_CALM }}
             className="lg:col-span-5 flex flex-col justify-between gap-7 lg:gap-6"
           >
-            {/* Desktop top-left editorial header aligned flush with top edge of the video */}
-            <div className="hidden lg:flex items-center justify-between gap-4 border-b border-[var(--border)] pb-3.5 text-[11px] uppercase tracking-[0.16em]">
-              <span className="whitespace-nowrap font-semibold text-[var(--accent-deep)]">
-                Face Analysis &amp; Styling
-              </span>
-              <span className="whitespace-nowrap text-[var(--text-muted)]">
-                On-device Studio
-              </span>
+            {/* Desktop top-left live analysis chapter rail synced with the demo video */}
+            <div
+              role="group"
+              aria-label="Demonstration stages"
+              className="hidden lg:flex items-center gap-5 xl:gap-6 pt-0.5"
+            >
+              {HERO_CHAPTERS.map((chapter, idx) => {
+                const isActive = idx === activeChapter;
+                return (
+                  <button
+                    key={chapter.num}
+                    type="button"
+                    onClick={() => handleJumpToChapter(idx)}
+                    aria-current={isActive ? 'step' : undefined}
+                    className={`relative pb-2 flex items-baseline gap-1.5 text-[11px] uppercase tracking-[0.14em] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)] ${
+                      prefersReducedMotion || !hasFrame ? 'cursor-default' : 'cursor-pointer'
+                    } ${
+                      isActive
+                        ? 'text-[var(--text)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <span
+                      className={`tabular-nums text-[10px] ${
+                        isActive ? 'text-[var(--accent-deep)]' : 'text-[var(--text-muted)]/75'
+                      }`}
+                    >
+                      {chapter.num}
+                    </span>
+                    <span>{chapter.label}</span>
+                    {isActive && (
+                      <motion.span
+                        layoutId="hero-chapter-indicator"
+                        transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: EASE_CALM }}
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-[var(--accent-deep)]"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="space-y-4 sm:space-y-5 lg:my-auto">
-              <p className="lg:hidden text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-deep)]">
                 Face Analysis &amp; Personal Styling
               </p>
 
@@ -215,7 +277,15 @@ export function InteractiveHero() {
                   preload="metadata"
                   aria-label="Product demonstration video: front-facing studio portrait mapped with 478 real MediaPipe landmarks, measured facial ratios, Heart primary shape estimate with borderline 49/100 confidence, and matching eyewear and hairstyle recommendations"
                   onLoadedData={() => setHasFrame(true)}
-                  onPlaying={() => setHasFrame(true)}
+                  onPlaying={(e) => {
+                    setHasFrame(true);
+                    const next = chapterIndexForTime(e.currentTarget.currentTime);
+                    setActiveChapter((prev) => (prev === next ? prev : next));
+                  }}
+                  onTimeUpdate={(e) => {
+                    const next = chapterIndexForTime(e.currentTarget.currentTime);
+                    setActiveChapter((prev) => (prev === next ? prev : next));
+                  }}
                   onError={() => {
                     setVideoFailed(true);
                     setHasFrame(false);

@@ -1,5 +1,6 @@
 import { FACE_SHAPE_MAP } from '@/data/faceShapes';
 import type {
+  CaptureMetricSpread,
   FaceBoundingBox,
   FaceShapeId,
   FacialMeasurements,
@@ -163,9 +164,16 @@ export function assessPose(
   const noseTip = toPixelPoint(landmarks[LANDMARK_INDICES.noseTip], imageWidth, imageHeight);
   const cheekLeft = toPixelPoint(landmarks[LANDMARK_INDICES.cheekLeft], imageWidth, imageHeight);
   const cheekRight = toPixelPoint(landmarks[LANDMARK_INDICES.cheekRight], imageWidth, imageHeight);
+  const chin = toPixelPoint(landmarks[LANDMARK_INDICES.chin], imageWidth, imageHeight);
 
   const rollRad = Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x);
   const rollDeg = (rollRad * 180) / Math.PI;
+
+  const eyeMidY = (leftEye.y + rightEye.y) / 2;
+  const upperPitch = noseTip.y - eyeMidY;
+  const lowerPitch = chin.y - noseTip.y;
+  const totalPitch = upperPitch + lowerPitch;
+  const pitchRatio = totalPitch > 1e-5 ? round(upperPitch / totalPitch, 3) : 0.38;
 
   const dLeft = dist(noseTip, cheekLeft);
   const dRight = dist(noseTip, cheekRight);
@@ -176,6 +184,7 @@ export function assessPose(
     return {
       rollDeg: round(rollDeg, 1),
       yawAsymmetry: round(yawAsymmetry, 2),
+      pitchRatio,
       status: 'strong_turn',
       note:
         yawAsymmetry > 0.24
@@ -188,6 +197,7 @@ export function assessPose(
     return {
       rollDeg: round(rollDeg, 1),
       yawAsymmetry: round(yawAsymmetry, 2),
+      pitchRatio,
       status: 'mild_tilt',
       note: 'Slight head tilt or turn detected; coordinates were aligned automatically along the eye axis.',
     };
@@ -196,6 +206,7 @@ export function assessPose(
   return {
     rollDeg: round(rollDeg, 1),
     yawAsymmetry: round(yawAsymmetry, 2),
+    pitchRatio,
     status: 'centered',
     note: 'Front-facing pose well aligned for proportion measurement.',
   };
@@ -477,7 +488,10 @@ export function medianFacialMeasurements(frames: FacialMeasurements[]): FacialMe
   const faceHeightToWidthRatio = round(pick((m) => m.faceHeightToWidthRatio), 2);
   const foreheadToCheekboneRatio = round(pick((m) => m.foreheadToCheekboneRatio), 2);
   const jawToCheekboneRatio = round(pick((m) => m.jawToCheekboneRatio), 2);
-  const foreheadToJawRatio = round(pick((m) => m.foreheadToJawRatio), 2);
+  const foreheadToJawRatio =
+    jawToCheekboneRatio > 0
+      ? round(foreheadToCheekboneRatio / jawToCheekboneRatio, 2)
+      : round(pick((m) => m.foreheadToJawRatio), 2);
   const chinTaperRatio = round(pick((m) => m.chinTaperRatio), 2);
   const lowerContourAngle = pickOptional((m) => m.lowerFaceContourAngleDeg);
   const lowerFaceContourAngleDeg =
@@ -522,6 +536,45 @@ export function medianFacialMeasurements(frames: FacialMeasurements[]): FacialMe
     normalizedBars,
     landmarksCount: primary.landmarksCount,
     anchors: primary.anchors,
+  };
+}
+
+/**
+ * Computes max − min range across compatible frames for each weighted ratio so
+ * multi-frame stability can be validated and surfaced transparently.
+ */
+export function computeMeasurementSpread(frames: FacialMeasurements[]): CaptureMetricSpread {
+  if (frames.length <= 1) {
+    return {
+      heightToWidth: 0,
+      foreheadToCheek: 0,
+      jawToCheek: 0,
+      chinTaper: 0,
+      contourAngleDeg: frames[0]?.lowerFaceContourAngleDeg === null ? null : 0,
+    };
+  }
+
+  const rangeOf = (values: number[]): number => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const v of values) {
+      if (!Number.isFinite(v)) continue;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    return min === Infinity ? 0 : round(max - min, 3);
+  };
+
+  const angles = frames
+    .map((f) => f.lowerFaceContourAngleDeg)
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+
+  return {
+    heightToWidth: rangeOf(frames.map((f) => f.faceHeightToWidthRatio)),
+    foreheadToCheek: rangeOf(frames.map((f) => f.foreheadToCheekboneRatio)),
+    jawToCheek: rangeOf(frames.map((f) => f.jawToCheekboneRatio)),
+    chinTaper: rangeOf(frames.map((f) => f.chinTaperRatio)),
+    contourAngleDeg: angles.length >= 2 ? round(rangeOf(angles), 1) : null,
   };
 }
 
@@ -775,6 +828,8 @@ export function classifyFaceShape(
     extraPenalty?: number;
     confidenceCap?: 'high' | 'moderate' | 'borderline';
     unreliableMeasurements?: ReadonlyArray<Pick<UnreliableMeasurementNote, 'id'>>;
+    /** Uniform reliability multiplier (0.3–1.0) for non-optimal lighting so uncertainty lowers effective weight without distorting relative ratios or collapsing to null. */
+    lightingWeightScale?: number;
   }
 ): {
   primaryShape: FaceShapeId | null;
@@ -808,7 +863,17 @@ export function classifyFaceShape(
     activeFeatures.push({ ...feature, value });
   }
 
-  const activeWeight = activeFeatures.reduce((sum, feature) => sum + WEIGHTS[feature.key], 0);
+  const rawActiveWeight = activeFeatures.reduce((sum, feature) => sum + WEIGHTS[feature.key], 0);
+  const clampedLightingScale =
+    typeof qualityAdjustment?.lightingWeightScale === 'number' &&
+    Number.isFinite(qualityAdjustment.lightingWeightScale)
+      ? Math.max(0.3, Math.min(1, qualityAdjustment.lightingWeightScale))
+      : lighting.status === 'optimal'
+        ? 1
+        : lighting.status === 'unavailable'
+          ? 0.85
+          : 0.78;
+  const activeWeight = rawActiveWeight * clampedLightingScale;
 
   if (activeFeatures.length < 2) {
     const onlyFeature =
@@ -843,7 +908,7 @@ export function classifyFaceShape(
       const d = (feature.value - p[feature.key]) / feature.normalizer;
       weightedSq += WEIGHTS[feature.key] * d * d;
     }
-    const distance = Math.sqrt(weightedSq / activeWeight);
+    const distance = Math.sqrt(weightedSq / rawActiveWeight);
     // Gaussian affinity mapping: distance 0 → 100, distance 1.5 → ~52
     const score = Math.round(Math.max(12, Math.min(99, 100 * Math.exp(-0.34 * distance * distance))));
 
@@ -861,6 +926,7 @@ export function classifyFaceShape(
   const best = rawEntries[0];
   const second = rawEntries[1];
   const margin = best.score - second.score;
+  const distanceGap = Math.max(0, second.distance - best.distance);
 
   // Transparent quality adjustment: never claim high certainty on turned/dim/blurry/tiny photos
   let qualityPenalty = qualityAdjustment?.extraPenalty ?? 0;
@@ -894,20 +960,28 @@ export function classifyFaceShape(
   }
 
   if (activeWeight < TOTAL_FEATURE_WEIGHT) {
-    // Missing or unreliable evidence can never support a high-confidence call.
+    // Missing, attenuated, or unreliable evidence can never support a high-confidence call.
     capConfidence(activeWeight < TOTAL_FEATURE_WEIGHT / 2 ? 'borderline' : 'moderate');
   }
 
-  // Align the numeric confidence index with the final categorical level.
+  // Smooth continuous confidence index: avoids jumping straight from 49 to 75
+  // when margin crosses 4 → 5 on a 0.01 ratio shift. Uses raw distance separation,
+  // prototype fit quality, quality penalties, and evidence coverage continuously,
+  // then aligns cleanly within CONFIDENCE_SCORE_BANDS[confidenceLevel].
   const coveragePenalty = Math.round((TOTAL_FEATURE_WEIGHT - activeWeight) * 1.5);
-  const rawConfidence = Math.max(
-    0,
-    Math.min(100, best.score - qualityPenalty - coveragePenalty)
-  );
+  const continuousMargin = Math.max(0, 100 * Math.exp(-0.34 * best.distance * best.distance) - 100 * Math.exp(-0.34 * second.distance * second.distance));
+  const fitFactor = Math.max(0, Math.min(1, (best.score - 40) / 55));
+  const separationScore =
+    26 +
+    Math.min(23, continuousMargin * 4.6) + // margin 0 → 26, margin 5 → 49
+    (continuousMargin > 5 ? Math.min(26, (continuousMargin - 5) * 4.8) : 0) + // margin 5 → 49, margin 10 → 73
+    (continuousMargin > 10 ? Math.min(19, (continuousMargin - 10) * 1.9 + distanceGap * 6) : 0);
+  const blendedEvidence =
+    separationScore * (0.82 + 0.18 * fitFactor) - qualityPenalty * 0.9 - coveragePenalty * 0.8;
   const band = CONFIDENCE_SCORE_BANDS[confidenceLevel];
   const confidenceScore = Math.max(
     band.min,
-    Math.min(band.max, Math.round(rawConfidence))
+    Math.min(band.max, Math.round(blendedEvidence))
   );
 
   const secondaryShape =
@@ -931,9 +1005,14 @@ export function classifyFaceShape(
   if (unavailableFeatures.length > 0) {
     exclusionNoteParts.push(`unavailable geometry excluded ${unavailableFeatures.join(', ')}`);
   }
+  if (clampedLightingScale < 1 && lighting.status !== 'optimal') {
+    exclusionNoteParts.push(
+      `lighting conditions (${lighting.status}) lowered effective measurement weight to ${Math.round(clampedLightingScale * 100)}% without dropping landmarks`
+    );
+  }
   const exclusionNote =
     exclusionNoteParts.length > 0
-      ? `Reliability filter: ${exclusionNoteParts.join('; ')} from the shape-fit distance.`
+      ? `Reliability filter: ${exclusionNoteParts.join('; ')}.`
       : null;
 
   const classificationReasons = [

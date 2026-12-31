@@ -84,6 +84,54 @@ export function resolveCaptureState(
   return 'adjusting';
 }
 
+function resolveCheckDetail(
+  check: GuidanceCheckItem,
+  guidance: LiveGuidanceResult
+): string {
+  const copy = CHECK_COPY[check.id];
+  if (check.ok) return copy.okText;
+  switch (guidance.code) {
+    case 'multiple_faces':
+      return check.id === 'face' ? 'Multiple faces' : copy.pendingText;
+    case 'too_far':
+      return check.id === 'distance' ? 'Move closer' : copy.pendingText;
+    case 'too_close':
+      return check.id === 'distance' ? 'Step back' : copy.pendingText;
+    case 'shift_left':
+      return check.id === 'framing' ? 'Shift left' : copy.pendingText;
+    case 'shift_right':
+      return check.id === 'framing' ? 'Shift right' : copy.pendingText;
+    case 'too_high':
+      return check.id === 'framing' ? 'Move lower' : copy.pendingText;
+    case 'too_low':
+      return check.id === 'framing' ? 'Move higher' : copy.pendingText;
+    case 'turn_left':
+      return check.id === 'pose' ? 'Turn left' : copy.pendingText;
+    case 'turn_right':
+      return check.id === 'pose' ? 'Turn right' : copy.pendingText;
+    case 'tilt_head':
+      return check.id === 'pose' ? 'Level head' : copy.pendingText;
+    case 'pitch_down':
+      return check.id === 'pose' ? 'Lower chin' : copy.pendingText;
+    case 'pitch_up':
+      return check.id === 'pose' ? 'Raise chin' : copy.pendingText;
+    case 'partial_crop':
+      return check.id === 'visible' ? 'Edge clipped' : copy.pendingText;
+    case 'poor_lighting':
+      return check.id === 'lighting' ? 'Too dim' : copy.pendingText;
+    case 'overexposed':
+      return check.id === 'lighting' ? 'Too bright' : copy.pendingText;
+    case 'uneven_lighting':
+      return check.id === 'lighting' ? 'Uneven light' : copy.pendingText;
+    case 'blurry':
+      return check.id === 'sharpness' ? 'Slightly blurry' : copy.pendingText;
+    case 'moving':
+      return check.id === 'sharpness' ? 'Hold still' : copy.pendingText;
+    default:
+      return copy.pendingText;
+  }
+}
+
 export function DetectorGuidancePanel({
   guidance,
   guidanceModelReady,
@@ -118,8 +166,8 @@ export function DetectorGuidancePanel({
           ? 'Countdown starts automatically once steady.'
           : 'Auto-capture is off. Press Capture Photo when ready.'
         : guidance.status === 'no_face'
-          ? 'Step into frame facing the camera directly.'
-          : 'Follow the highlighted check below for best accuracy.';
+          ? "Step into frame facing the camera at eye level."
+          : "Keep the camera at eye level, about arm's length away.";
 
   const passedCount = guidanceModelReady
     ? guidance.checks.filter((c) => c.ok).length
@@ -176,6 +224,7 @@ export function DetectorGuidancePanel({
           const copy = CHECK_COPY[check.id];
           const passed = check.ok && guidanceModelReady;
           const waiting = !guidanceModelReady || guidance.status === 'no_face';
+          const detailText = waiting ? 'Waiting' : resolveCheckDetail(check, guidance);
 
           return (
             <li
@@ -206,7 +255,7 @@ export function DetectorGuidancePanel({
                       : 'text-[var(--text-secondary)]'
                 }`}
               >
-                {passed ? copy.okText : waiting ? 'Waiting' : copy.pendingText}
+                {detailText}
               </span>
             </li>
           );

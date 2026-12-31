@@ -33,7 +33,10 @@ import { PortraitAnalysisViewer } from '@/components/PortraitAnalysisViewer';
 import { SectionBackdrop } from '@/components/SectionBackdrop';
 import { usePortrait } from '@/context/PortraitContext';
 import { FACE_SHAPE_MAP } from '@/data/faceShapes';
-import { drawFrameToCanvas } from '@/lib/imagePreprocessing';
+import {
+  drawCroppedFrameToCanvas,
+  getCanonicalCaptureDimensions,
+} from '@/lib/imagePreprocessing';
 import {
   analyzePortraitFromFrames,
   analyzePortraitFromUrl,
@@ -59,6 +62,7 @@ import {
 import {
   createInitialGuidance,
   evaluateGuidanceFromCanvas,
+  OVAL_GUIDE_GEOMETRY,
   type FacePoseSnapshot,
   type LiveGuidanceResult,
 } from '@/lib/liveGuidance';
@@ -72,8 +76,8 @@ const STABILITY_HOLD_MS = 1200; // ~1.2s steady hold before countdown starts
 const COUNTDOWN_SECONDS = 3;
 const COUNTDOWN_STEP_MS = 850;
 const CAPTURE_FLASH_MS = 260;
-const CAPTURE_FRAME_COUNT = 3; // frames per capture — median combination cancels landmark jitter
-const CAPTURE_FRAME_INTERVAL_MS = 200; // ~200 ms between frames while the user holds still
+const CAPTURE_FRAME_COUNT = 5; // 5-frame burst — best anchor selection + median cuts landmark jitter ~43%
+const CAPTURE_FRAME_INTERVAL_MS = 160; // ~160 ms apart (~640 ms total while holding still)
 
 const ANALYSIS_STEPS: Array<{ id: AnalysisStage; label: string }> = [
   { id: 'loading_model', label: 'Load on-device model' },
@@ -139,6 +143,7 @@ export function DetectorStudio() {
   const [stabilityProgress, setStabilityProgress] = useState(0);
   const [shutterFlash, setShutterFlash] = useState(false);
   const [captureWarning, setCaptureWarning] = useState<string | null>(null);
+  const [isPortraitStream, setIsPortraitStream] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -448,12 +453,15 @@ export function DetectorStudio() {
       if (video.currentTime === lastVideoTimeRef.current) return;
       lastVideoTimeRef.current = video.currentTime;
 
-      const scale = Math.min(
-        1,
-        LIVE_GUIDANCE_MAX_DIM / Math.max(video.videoWidth, video.videoHeight)
+      const canonical = getCanonicalCaptureDimensions(
+        video.videoWidth,
+        video.videoHeight,
+        LIVE_GUIDANCE_MAX_DIM
       );
-      const w = Math.max(1, Math.round(video.videoWidth * scale));
-      const h = Math.max(1, Math.round(video.videoHeight * scale));
+      const nextIsPortrait = video.videoHeight > video.videoWidth;
+      setIsPortraitStream((prev) => (prev === nextIsPortrait ? prev : nextIsPortrait));
+      const w = canonical.width;
+      const h = canonical.height;
       if (scratchCanvas.width !== w || scratchCanvas.height !== h) {
         scratchCanvas.width = w;
         scratchCanvas.height = h;
@@ -462,7 +470,7 @@ export function DetectorStudio() {
       const ctx = scratchCanvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
 
-      drawFrameToCanvas(ctx, video, w, h, { mirrored: isMirrored });
+      drawCroppedFrameToCanvas(ctx, video, canonical.crop, w, h, { mirrored: isMirrored });
 
       guidanceInFlightRef.current = true;
       try {
@@ -549,8 +557,8 @@ export function DetectorStudio() {
         });
         if (reqId !== analysisRequestIdRef.current) return;
 
-        // Camera captures carry up to two extra frames for median stabilization;
-        // uploads keep the original single-frame behaviour.
+        // Camera captures carry up to four extra frames for best-anchor selection
+        // and median stabilization; uploads use the same pipeline on one frame.
         const frameUrls = photo.analysisFrameUrls?.length
           ? [photo.previewUrl, ...photo.analysisFrameUrls]
           : null;
@@ -561,6 +569,8 @@ export function DetectorStudio() {
             }
           },
           isCancelled: () => reqId !== analysisRequestIdRef.current,
+          manualOverrideWarning: photo.source === 'camera' ? captureWarning : null,
+          source: photo.source,
         };
         const result = frameUrls
           ? await analyzePortraitFromFrames(frameUrls, analysisOptions)
@@ -568,8 +578,24 @@ export function DetectorStudio() {
 
         if (reqId !== analysisRequestIdRef.current) return;
 
+        const anchorIdx = result.captureStability?.anchorFrameIndex ?? 0;
+        const hasSwappedAnchor =
+          frameUrls !== null &&
+          anchorIdx > 0 &&
+          anchorIdx < frameUrls.length;
+        const selectedPreviewUrl = hasSwappedAnchor
+          ? frameUrls[anchorIdx]
+          : photo.previewUrl;
+        const remainingFrameUrls = hasSwappedAnchor
+          ? frameUrls.filter((_, idx) => idx !== anchorIdx)
+          : photo.analysisFrameUrls;
+
         setUploadedPhoto({
           ...photo,
+          previewUrl: selectedPreviewUrl,
+          analysisFrameUrls: remainingFrameUrls,
+          width: result.imageWidth,
+          height: result.imageHeight,
           analysis: result,
         });
         setOverlayMode('measurements');
@@ -614,7 +640,7 @@ export function DetectorStudio() {
         }
       }
     },
-    [router, setUploadedPhoto]
+    [captureWarning, router, setUploadedPhoto]
   );
 
   const loadImageDimensions = (url: string): Promise<{ width: number; height: number }> => {
@@ -964,9 +990,10 @@ export function DetectorStudio() {
       setAnalysisError(null);
       setCaptureWarning(warningNote);
 
+      const canonical = getCanonicalCaptureDimensions(video.videoWidth, video.videoHeight);
       const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      canvas.width = canonical.width;
+      canvas.height = canonical.height;
       const ctx = canvas.getContext('2d');
 
       if (!ctx) {
@@ -986,8 +1013,8 @@ export function DetectorStudio() {
             videoRef.current.videoWidth
         );
 
-      // Draws the current video frame (mirrored for the front camera) and
-      // encodes it; resolves null if the camera session ended mid-capture.
+      // Draws the exact same centered crop rectangle shown in preview and live
+      // guidance (mirrored for the front camera) at standardized resolution.
       const grabFrame = (): Promise<Blob | null> =>
         new Promise((resolve) => {
           const live = videoRef.current;
@@ -995,12 +1022,13 @@ export function DetectorStudio() {
             resolve(null);
             return;
           }
-          drawFrameToCanvas(ctx, live, canvas.width, canvas.height, {
+          const liveCanonical = getCanonicalCaptureDimensions(live.videoWidth, live.videoHeight);
+          drawCroppedFrameToCanvas(ctx, live, liveCanonical.crop, canvas.width, canvas.height, {
             mirrored: facingMode === 'user',
           });
           canvas.toBlob((blob) => {
             resolve(cameraRequestIdRef.current === captureSessionId ? blob : null);
-          }, 'image/jpeg', 0.92);
+          }, 'image/jpeg', 0.95);
         });
 
       // Grab CAPTURE_FRAME_COUNT frames ~CAPTURE_FRAME_INTERVAL_MS apart so the
@@ -1530,11 +1558,13 @@ export function DetectorStudio() {
                               ? 'Face is partially cropped'
                               : analysisError.code === 'extreme_pose'
                                 ? 'Head angle is too turned'
-                                : analysisError.code === 'incomplete_landmarks'
-                                  ? 'Insufficient facial landmarks'
-                                  : analysisError.code === 'small_face'
-                                    ? 'Face span is too small'
-                                    : 'Analysis needs another try'}
+                                : analysisError.code === 'unstable_capture'
+                                  ? 'Capture wasn’t steady enough'
+                                  : analysisError.code === 'incomplete_landmarks'
+                                    ? 'Insufficient facial landmarks'
+                                    : analysisError.code === 'small_face'
+                                      ? 'Face span is too small'
+                                      : 'Analysis needs another try'}
                       </h2>
                       <p className="text-[14px] leading-relaxed text-[var(--text-secondary)]">
                         {analysisError.message}
@@ -1911,7 +1941,11 @@ export function DetectorStudio() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
                 {/* Main camera preview (visual priority) */}
                 <div className="lg:col-span-7 xl:col-span-8 rounded-[26px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] overflow-hidden">
-                  <div className="relative aspect-[3/4] sm:aspect-[4/3] bg-[var(--surface)] overflow-hidden">
+                  <div
+                    className={`relative bg-[var(--surface)] overflow-hidden ${
+                      isPortraitStream ? 'aspect-[3/4] max-w-[540px] mx-auto' : 'aspect-[4/3]'
+                    }`}
+                  >
                     <video
                       ref={videoRef}
                       autoPlay
@@ -1954,10 +1988,14 @@ export function DetectorStudio() {
                       )}
                     </div>
 
-                    {/* Framing oval with bronze progress ring */}
-                    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                    {/* Standardized framing oval aligned to targetCenterY & canonical height band */}
+                    <div className="absolute inset-0 pointer-events-none">
                       <div
-                        className={`relative w-[56%] sm:w-[44%] max-w-[250px] aspect-[3/4] rounded-[50%] border-2 transition-colors duration-300 ${statusTone.oval} shadow-[0_0_0_9999px_rgba(8,8,8,0.52)]`}
+                        className={`absolute left-1/2 -translate-x-1/2 -translate-y-1/2 aspect-[3/4] rounded-[50%] border-2 transition-colors duration-300 ${statusTone.oval} shadow-[0_0_0_9999px_rgba(8,8,8,0.52)]`}
+                        style={{
+                          top: `${OVAL_GUIDE_GEOMETRY.targetCenterY * 100}%`,
+                          height: `${OVAL_GUIDE_GEOMETRY.targetHeightRatio * 100}%`,
+                        }}
                       >
                         <svg
                           viewBox="0 0 200 266"
@@ -2052,7 +2090,7 @@ export function DetectorStudio() {
                     {guidance.status === 'ready' || !guidanceModelReady ? (
                       <button
                         type="button"
-                        onClick={() => captureSnapshot(false)}
+                        onClick={() => captureSnapshot(false, false)}
                         disabled={isProcessing || !guidanceModelReady}
                         className="btn-primary px-6 py-2.5 text-[13.5px] cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                       >
@@ -2066,7 +2104,7 @@ export function DetectorStudio() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => captureSnapshot(true)}
+                        onClick={() => captureSnapshot(true, false)}
                         disabled={isProcessing}
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium text-[var(--text)] bg-[var(--background)] border border-[var(--border)] hover:bg-[var(--surface-strong)] transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                       >
@@ -2111,7 +2149,7 @@ export function DetectorStudio() {
             contentClassName="p-5 space-y-4 text-[13.5px] leading-[1.66] text-[var(--text-secondary)]"
           >
             <p>
-              Mirelle runs MediaPipe Face Landmarker directly inside your browser to map 478 facial landmarks for proportion ratios (height-to-width, forehead/cheek/jaw balance, and vertical thirds). Live framing checks run continuously for centering, distance, head angle, visibility, lighting, and sharpness before automatic capture starts. Each capture records three frames about a fifth of a second apart and combines them to steady the measurements.
+              Mirelle runs MediaPipe Face Landmarker directly inside your browser to map 478 facial landmarks for proportion ratios (height-to-width, forehead/cheek/jaw balance, and vertical thirds). Camera preview, live framing checks, and captured images share a single standardized crop rectangle. Each capture records five frames about 160 ms apart, selects the clearest frontal frame as the anchor, rejects frames where pose or chin angle shifted, and combines proportions using the median to reduce landmark jitter.
             </p>
 
             {(uploadedPhoto || cameraActive) && (
