@@ -8,10 +8,10 @@ export const EDITORIAL_ASSETS = {
   mensGrooming: '/images/campaign_mens_grooming_1797878915243.jpg',
 
   // Foundation editorial assets served from /public/images
-  heroPortrait: '/images/hero_editorial_portrait_1797877636778.jpg',
+  heroPortrait: '/images/male_hero_frontal.jpg',
   hairBob: '/images/hairstyle_editorial_bob_1797877638087.jpg',
   hairWaves: '/images/hairstyle_editorial_waves_1797877640358.jpg',
   eyewearTortoise: '/images/eyewear_acetate_tortoise_1797877638955.jpg',
   eyewearBronze: '/images/eyewear_bronze_frames_1797877639685.jpg',
-  framingExample: '/images/detector_framing_example_1797877640807.jpg',
+  framingExample: '/images/male_hero_frontal.jpg',
 } as const;

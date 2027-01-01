@@ -32,11 +32,11 @@ const FACE_REGIONS: readonly FaceRegion[] = [
     index: '01',
     label: 'Forehead',
     spanLabel: 'Landmarks #54 – #284',
-    x1: 37.8 * (IMG_W / 100),
-    x2: 62.2 * (IMG_W / 100),
-    y: 25.0 * (IMG_H / 100),
-    dotX: 62.2 * (IMG_W / 100),
-    dotY: 25.0 * (IMG_H / 100),
+    x1: 497.9,
+    x2: 707.1,
+    y: 207.5,
+    dotX: 707.1,
+    dotY: 205.9,
     summary:
       'Measures your upper-face width across the frontotemporal brow line relative to your cheekbones and jaw.',
     guides: 'Helps calibrate fringe style, parting placement, and top frame balance.',
@@ -46,11 +46,11 @@ const FACE_REGIONS: readonly FaceRegion[] = [
     index: '02',
     label: 'Cheekbones',
     spanLabel: 'Landmarks #234 – #454',
-    x1: 35.8 * (IMG_W / 100),
-    x2: 64.2 * (IMG_W / 100),
-    y: 43.0 * (IMG_H / 100),
-    dotX: 64.2 * (IMG_W / 100),
-    dotY: 43.0 * (IMG_H / 100),
+    x1: 481.0,
+    x2: 725.4,
+    y: 304.9,
+    dotX: 725.4,
+    dotY: 302.6,
     summary:
       'Measures your midface bizygomatic span — the widest reference line used across all width and height ratios.',
     guides: 'Anchors eyewear frame width and mid-cheek hair volume.',
@@ -60,25 +60,25 @@ const FACE_REGIONS: readonly FaceRegion[] = [
     index: '03',
     label: 'Jawline',
     spanLabel: 'Landmarks #172 – #397',
-    x1: 39.7 * (IMG_W / 100),
-    x2: 60.3 * (IMG_W / 100),
-    y: 58.2 * (IMG_H / 100),
-    dotX: 39.7 * (IMG_W / 100),
-    dotY: 58.2 * (IMG_H / 100),
+    x1: 505.7,
+    x2: 704.1,
+    y: 417.3,
+    dotX: 505.7,
+    dotY: 419.5,
     summary:
       'Measures lower-face width and contour angle from cheek to jaw corner to detect soft curves versus crisp edges.',
-    guides: 'Informs bob length, layered tapering, and beard corner shaping.',
+    guides: 'Informs hair tapering, sideburn balance, and beard corner shaping.',
   },
   {
     id: 'chin',
     index: '04',
     label: 'Chin',
     spanLabel: 'Landmarks #149 – #378 · #152',
-    x1: 44.0 * (IMG_W / 100),
-    x2: 56.0 * (IMG_W / 100),
-    y: 65.5 * (IMG_H / 100),
-    dotX: 50.0 * (IMG_W / 100),
-    dotY: 67.6 * (IMG_H / 100),
+    x1: 550.5,
+    x2: 660.9,
+    y: 460.9,
+    dotX: 606.3,
+    dotY: 476.5,
     summary:
       'Measures chin taper width and marks the lower apex for your full upper-forehead-to-chin height ratio.',
     guides: 'Balances vertical length and lower-third visual weight.',
@@ -135,8 +135,8 @@ export function HomeFaceMap() {
           <div className="relative aspect-[1200/896] w-full overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--plate-shadow)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/detector_framing_example_1797877640807.jpg"
-              alt="Front-facing studio portrait showing interactive measurement spans for forehead, cheekbones, jawline, and chin"
+              src="/images/male_hero_frontal.jpg"
+              alt="Front-facing male studio portrait showing interactive measurement spans for forehead, cheekbones, jawline, and chin"
               className="h-full w-full object-cover"
             />
 
@@ -148,10 +148,10 @@ export function HomeFaceMap() {
             >
               {/* Subtle vertical midline from upper forehead (#10) to chin apex (#152) */}
               <line
-                x1={50 * (IMG_W / 100)}
-                y1={17.5 * (IMG_H / 100)}
-                x2={50 * (IMG_W / 100)}
-                y2={67.8 * (IMG_H / 100)}
+                x1={603.2}
+                y1={173.5}
+                x2={606.3}
+                y2={476.5}
                 stroke="rgba(36, 35, 33, 0.28)"
                 strokeWidth="1.4"
                 strokeDasharray="6 6"

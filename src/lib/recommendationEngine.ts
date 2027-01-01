@@ -12,6 +12,7 @@ import {
   type BeardRecommendation,
   type BeardStrategy,
   type DesiredAppearancePreference,
+  type EyewearAttributes,
   type EyewearRecommendation,
   type EyewearStrategy,
   type FaceAnalysisResult,
@@ -653,9 +654,31 @@ function scoreEyewear(
   analysis: FaceAnalysisResult | null,
   traits: DerivedTraitProfile,
   prefs: StylingPreferences,
-  unreliable: Set<UnreliableMeasurementNote['id']>
+  unreliable: Set<UnreliableMeasurementNote['id']>,
+  attrsOverride?: Record<string, EyewearAttributes>
 ): RankedEntry<EyewearRecommendation, 'eyewear'> {
-  const attrs = EYEWEAR_ATTRIBUTES[item.id];
+  const attrs: EyewearAttributes =
+    attrsOverride?.[item.id] ??
+    EYEWEAR_ATTRIBUTES[item.id] ?? {
+      angularity: 'soft',
+      lensDepth: 'medium',
+      upperWeight: 'balanced',
+      widthProfile: 'aligned',
+      effects: ['balanced'],
+      avoidForTraits: [],
+      widthBalanceGuidance: 'Match outer frame width close to your cheekbone span.',
+      proportionGuidance: 'Verify bridge alignment and lens depth in person.',
+      potentialDisadvantages: [],
+      fit: {
+        frameWidth: 'Not specified',
+        lensDimensions: 'Not specified',
+        templeLength: 'Not specified',
+        rimThickness: 'Not specified',
+        visualWeight: 'Medium',
+        bestProportions: 'Balanced proportions',
+        physicalFitNote: 'Aesthetic geometry guidance only; verify physical comfort in person.',
+      },
+    };
   const influences: RecommendationInfluence[] = [];
   const prefNotes: string[] = [];
   const disadvantages = [...attrs.potentialDisadvantages];
@@ -1361,9 +1384,15 @@ function buildBeardStrategy(
 /*  Public Entrypoint                                                         */
 /* -------------------------------------------------------------------------- */
 
+export interface StylingCatalogOverride {
+  eyewear?: EyewearRecommendation[];
+  eyewearAttributes?: Record<string, EyewearAttributes>;
+}
+
 export function generatePersonalizedStylingPlan(
   analysis: FaceAnalysisResult | null | undefined,
-  preferences: StylingPreferences = DEFAULT_STYLING_PREFERENCES
+  preferences: StylingPreferences = DEFAULT_STYLING_PREFERENCES,
+  catalogOverride?: StylingCatalogOverride
 ): PersonalizedStylingPlan {
   const realAnalysis = analysis ?? null;
   const hasPrimaryShape = Boolean(realAnalysis?.primaryShape);
@@ -1400,14 +1429,17 @@ export function generatePersonalizedStylingPlan(
         ? `Scores are conservatively damped because this portrait shows borderline shape separation or framing warnings (${realAnalysis.warnings[0] ?? 'close runner-up affinity'}). Treat top matches across both silhouettes as starting points.`
         : `Ranked deterministically from your real MediaPipe measurements (${realAnalysis.measurements.landmarksCount} landmarks, ${primaryShapeName}${realAnalysis.secondaryShape ? ` + ${FACE_SHAPE_MAP[realAnalysis.secondaryShape].name}` : ''}). Shape scores and compatibility indices express relative geometric compatibility, not probabilities or validated scientific accuracy.`;
 
+  const eyewearCatalog = catalogOverride?.eyewear ?? EYEWEAR_RECOMMENDATIONS;
+  const eyewearAttrsOverride = catalogOverride?.eyewearAttributes;
+
   const hairstyles = rankList(
     HAIRSTYLE_RECOMMENDATIONS.map((item) =>
       scoreHairstyle(item, shapeAnalysis, traits, preferences, unreliable)
     )
   );
   const eyewear = rankList(
-    EYEWEAR_RECOMMENDATIONS.map((item) =>
-      scoreEyewear(item, shapeAnalysis, traits, preferences, unreliable)
+    eyewearCatalog.map((item) =>
+      scoreEyewear(item, shapeAnalysis, traits, preferences, unreliable, eyewearAttrsOverride)
     )
   );
   const beards = rankList(

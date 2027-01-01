@@ -15,9 +15,9 @@ const PRIVACY_ITEMS = [
     summary: 'MediaPipe runs locally in your browser. Your photo is not uploaded for analysis.',
     detail:
       'All landmark detection, ratio calculations, and face-shape estimates happen directly on your device.',
-    image: '/images/hero_editorial_portrait_1797877636778.jpg',
-    imageAlt: 'Natural sunlit portrait representing private on-device facial analysis',
-    objectPosition: '50% 34%',
+    image: '/images/male_step_analysis.jpg',
+    imageAlt: 'Front-facing male studio portrait representing private on-device facial analysis',
+    objectPosition: '50% 28%',
   },
   {
     id: 'control' as const,
@@ -26,9 +26,9 @@ const PRIVACY_ITEMS = [
     summary: 'Replace or remove your portrait anytime. Nothing is saved to an account.',
     detail:
       'Uploaded photos live only in your active tab session and clear automatically when you refresh or close.',
-    image: '/images/campaign_portrait_inset_1797878914037.jpg',
-    imageAlt: 'Soft daylight profile portrait representing user privacy and control',
-    objectPosition: '50% 35%',
+    image: '/images/male_privacy_profile.jpg',
+    imageAlt: 'Soft daylight male profile portrait representing user privacy and control',
+    objectPosition: '50% 25%',
   },
   {
     id: 'try-on' as const,
@@ -37,9 +37,9 @@ const PRIVACY_ITEMS = [
     summary: 'Try-on previews are strictly opt-in and only run when you choose to continue.',
     detail:
       'You can browse recommendations and guides completely offline from external image previews unless you consent.',
-    image: '/editorial/style_glasses_atelier_43_1798110776191.jpg',
-    imageAlt: 'Natural portrait wearing slim optical glasses in soft window light',
-    objectPosition: '50% 28%',
+    image: '/images/male_privacy_glasses.jpg',
+    imageAlt: 'Male studio portrait wearing slim tortoiseshell optical glasses in soft daylight',
+    objectPosition: '50% 24%',
   },
 ] as const;
 

@@ -10,9 +10,20 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { generatePersonalizedStylingPlan } from '@/lib/recommendationEngine';
+import type { CatalogMediaEntry } from '@/data/catalogMedia';
+import {
+  generatePersonalizedStylingPlan,
+  type StylingCatalogOverride,
+} from '@/lib/recommendationEngine';
+import type {
+  PublicApprovedModelDTO,
+  PublicEyewearCatalogItem,
+  PublicEyewearCatalogPayload,
+} from '@/lib/storage/types';
 import {
   DEFAULT_STYLING_PREFERENCES,
+  type EyewearAttributes,
+  type EyewearRecommendation,
   type PersonalizedStylingPlan,
   type StyleCategory,
   type StylingPreferences,
@@ -34,6 +45,11 @@ interface PortraitContextValue {
   styleCategory: StyleCategory;
   setStyleCategory: (category: StyleCategory) => void;
   stylingPlan: PersonalizedStylingPlan;
+  publicEyewearMedia: Record<string, CatalogMediaEntry>;
+  publicEyewearAttributes: Record<string, EyewearAttributes>;
+  approvedModels3dByProductId: Record<string, PublicApprovedModelDTO>;
+  publicEyewearItems: PublicEyewearCatalogItem[];
+  publicCatalogLoaded: boolean;
 }
 
 const PortraitContext = createContext<PortraitContextValue | undefined>(undefined);
@@ -44,6 +60,7 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
     DEFAULT_STYLING_PREFERENCES
   );
   const [styleCategory, setStyleCategoryState] = useState<StyleCategory>('all');
+  const [publicCatalog, setPublicCatalog] = useState<PublicEyewearCatalogPayload | null>(null);
   const latestUrlRef = useRef<string | null>(null);
   const latestFrameUrlsRef = useRef<string[]>([]);
 
@@ -70,6 +87,27 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage access errors
     }
+  }, []);
+
+  // Load published eyewear & approved 3D models from the public API.
+  // Falls back silently to the built-in static catalogue if unavailable.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/catalog/eyewear', { cache: 'no-store' });
+        if (!res.ok) return;
+        const payload = (await res.json()) as PublicEyewearCatalogPayload;
+        if (!cancelled && Array.isArray(payload?.items)) {
+          setPublicCatalog(payload);
+        }
+      } catch {
+        // Keep static fallback silently
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const persistPreferences = (next: StylingPreferences) => {
@@ -127,9 +165,62 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const {
+    catalogOverride,
+    publicEyewearMedia,
+    publicEyewearAttributes,
+    approvedModels3dByProductId,
+  } = useMemo(() => {
+    const mediaMap: Record<string, CatalogMediaEntry> = {};
+    const attrsMap: Record<string, EyewearAttributes> = {};
+    const modelsMap: Record<string, PublicApprovedModelDTO> = {};
+
+    if (!publicCatalog) {
+      return {
+        catalogOverride: undefined as StylingCatalogOverride | undefined,
+        publicEyewearMedia: mediaMap,
+        publicEyewearAttributes: attrsMap,
+        approvedModels3dByProductId: modelsMap,
+      };
+    }
+
+    const eyewearList: EyewearRecommendation[] = [];
+    for (const entry of publicCatalog.items) {
+      eyewearList.push(entry.product);
+      attrsMap[entry.product.id] = entry.attributes;
+      if (entry.media) {
+        mediaMap[entry.product.id] = {
+          src: entry.media.src,
+          alt: entry.media.alt,
+          objectPosition: entry.media.objectPosition,
+          sourceKind: entry.media.sourceKind,
+          caption: entry.media.caption,
+        };
+      }
+      if (entry.approvedModel3d) {
+        modelsMap[entry.product.id] = entry.approvedModel3d;
+      }
+    }
+
+    return {
+      catalogOverride: {
+        eyewear: eyewearList,
+        eyewearAttributes: attrsMap,
+      } satisfies StylingCatalogOverride,
+      publicEyewearMedia: mediaMap,
+      publicEyewearAttributes: attrsMap,
+      approvedModels3dByProductId: modelsMap,
+    };
+  }, [publicCatalog]);
+
   const stylingPlan = useMemo(
-    () => generatePersonalizedStylingPlan(uploadedPhoto?.analysis ?? null, preferences),
-    [uploadedPhoto?.analysis, preferences]
+    () =>
+      generatePersonalizedStylingPlan(
+        uploadedPhoto?.analysis ?? null,
+        preferences,
+        catalogOverride
+      ),
+    [uploadedPhoto?.analysis, preferences, catalogOverride]
   );
 
   return (
@@ -143,6 +234,11 @@ export function PortraitProvider({ children }: { children: ReactNode }) {
         styleCategory,
         setStyleCategory,
         stylingPlan,
+        publicEyewearMedia,
+        publicEyewearAttributes,
+        approvedModels3dByProductId,
+        publicEyewearItems: publicCatalog?.items ?? [],
+        publicCatalogLoaded: publicCatalog !== null,
       }}
     >
       {children}

@@ -280,6 +280,194 @@ export function disposeFaceLandmarker(): void {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Lazy VIDEO-mode FaceLandmarker for Public Live 3D Eyewear Try-On          */
+/*  Strictly reuses the exact same WASM fileset & model asset as analysis,    */
+/*  without modifying the IMAGE-mode analysis singleton or any thresholds.    */
+/* -------------------------------------------------------------------------- */
+
+let cachedLiveLandmarker: FaceLandmarker | null = null;
+let cachedLiveDelegate: 'GPU' | 'CPU' = 'CPU';
+let cachedLiveWasmPath: string = LOCAL_WASM_PATH;
+let cachedLiveModelPath: string = LOCAL_MODEL_PATH;
+let liveLoadingPromise: Promise<{ instance: FaceLandmarker; delegate: 'GPU' | 'CPU' }> | null = null;
+let liveGeneration = 0;
+
+async function createVideoLandmarkerWithDelegate(
+  wasmPath: string,
+  modelAssetPath: string,
+  delegate: 'GPU' | 'CPU'
+): Promise<FaceLandmarker> {
+  const { FilesetResolver, FaceLandmarker: MpFaceLandmarker } = await import(
+    '@mediapipe/tasks-vision'
+  );
+  const vision = await FilesetResolver.forVisionTasks(wasmPath);
+
+  return withTfliteInfoDemoted(() =>
+    MpFaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath,
+        delegate,
+      },
+      runningMode: 'VIDEO',
+      numFaces: 1,
+      minFaceDetectionConfidence: 0.45,
+      minFacePresenceConfidence: 0.45,
+      minTrackingConfidence: 0.45,
+      outputFaceBlendshapes: false,
+      outputFacialTransformationMatrixes: true,
+    })
+  );
+}
+
+export async function warmupLiveTryOnLandmarker(): Promise<{
+  instance: FaceLandmarker;
+  delegate: 'GPU' | 'CPU';
+}> {
+  if (cachedLiveLandmarker) {
+    return { instance: cachedLiveLandmarker, delegate: cachedLiveDelegate };
+  }
+  if (liveLoadingPromise) {
+    return liveLoadingPromise;
+  }
+
+  const gen = liveGeneration;
+  const promise = (async () => {
+    const wasmPaths = [LOCAL_WASM_PATH, CDN_WASM_FALLBACK];
+    const modelPaths = [LOCAL_MODEL_PATH, CDN_MODEL_FALLBACK];
+    const delegates: Array<'GPU' | 'CPU'> = ['GPU', 'CPU'];
+    let lastError: unknown;
+
+    for (const wasmPath of wasmPaths) {
+      for (const modelPath of modelPaths) {
+        for (const delegate of delegates) {
+          if (gen !== liveGeneration) {
+            throw new FacialAnalysisError('model_error', 'Live face tracking was cancelled.');
+          }
+          try {
+            const instance = await createVideoLandmarkerWithDelegate(wasmPath, modelPath, delegate);
+            if (gen !== liveGeneration) {
+              try {
+                instance.close();
+              } catch {
+                // Ignore double-close on cancelled warmup
+              }
+              throw new FacialAnalysisError('model_error', 'Live face tracking was cancelled.');
+            }
+            cachedLiveLandmarker = instance;
+            cachedLiveDelegate = delegate;
+            cachedLiveWasmPath = wasmPath;
+            cachedLiveModelPath = modelPath;
+            return { instance, delegate };
+          } catch (err) {
+            if (gen !== liveGeneration) throw err;
+            lastError = err;
+          }
+        }
+      }
+    }
+
+    throw new FacialAnalysisError(
+      'model_error',
+      lastError instanceof Error
+        ? `Unable to start live face tracking: ${lastError.message}`
+        : 'Unable to start live face tracking right now.'
+    );
+  })();
+
+  liveLoadingPromise = promise;
+
+  try {
+    return await promise;
+  } finally {
+    if (liveLoadingPromise === promise) {
+      liveLoadingPromise = null;
+    }
+  }
+}
+
+export interface LiveTryOnDetection {
+  landmarks: NormalizedLandmarkPoint[] | null;
+  transformationMatrix: Float32Array | number[] | null;
+  delegate: 'GPU' | 'CPU';
+}
+
+export async function detectLiveTryOnFrame(
+  video: HTMLVideoElement,
+  timestampMs: number
+): Promise<LiveTryOnDetection> {
+  const startGen = liveGeneration;
+  const { instance, delegate } = await warmupLiveTryOnLandmarker();
+  if (startGen !== liveGeneration) {
+    return {
+      landmarks: null,
+      transformationMatrix: null,
+      delegate: cachedLiveDelegate,
+    };
+  }
+
+  let result;
+  try {
+    result = withTfliteInfoDemoted(() => instance.detectForVideo(video, timestampMs));
+  } catch (err) {
+    if (delegate === 'GPU') {
+      disposeLiveTryOnLandmarker();
+      const fallbackGen = liveGeneration;
+      const cpuInstance = await createVideoLandmarkerWithDelegate(
+        cachedLiveWasmPath,
+        cachedLiveModelPath,
+        'CPU'
+      );
+      if (fallbackGen !== liveGeneration) {
+        try {
+          cpuInstance.close();
+        } catch {
+          // Ignore double-close on cancelled fallback
+        }
+        return {
+          landmarks: null,
+          transformationMatrix: null,
+          delegate: 'CPU',
+        };
+      }
+      cachedLiveLandmarker = cpuInstance;
+      cachedLiveDelegate = 'CPU';
+      result = withTfliteInfoDemoted(() => cpuInstance.detectForVideo(video, timestampMs));
+    } else {
+      throw err;
+    }
+  }
+
+  const face = result.faceLandmarks?.[0];
+  if (!face || face.length < 468) {
+    return {
+      landmarks: null,
+      transformationMatrix: null,
+      delegate: cachedLiveDelegate,
+    };
+  }
+
+  const matrix = result.facialTransformationMatrixes?.[0]?.data ?? null;
+  return {
+    landmarks: face.map((lm) => ({ x: lm.x, y: lm.y, z: lm.z ?? 0 })),
+    transformationMatrix: matrix,
+    delegate: cachedLiveDelegate,
+  };
+}
+
+export function disposeLiveTryOnLandmarker(): void {
+  liveGeneration += 1;
+  liveLoadingPromise = null;
+  if (cachedLiveLandmarker) {
+    try {
+      cachedLiveLandmarker.close();
+    } catch {
+      // Ignore double-close errors during teardown
+    }
+    cachedLiveLandmarker = null;
+  }
+}
+
 function yieldFrame(): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {

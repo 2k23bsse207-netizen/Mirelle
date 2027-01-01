@@ -256,7 +256,7 @@ export function InteractiveHero() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={POSTER_SRC}
-                alt="Mirelle face analysis demonstration showing 478 MediaPipe facial landmarks, measured facial proportions, Heart and Oval shape estimate, and ranked eyewear and hairstyle recommendations"
+                alt="Mirelle face analysis demonstration showing a male studio portrait mapped with 478 MediaPipe facial landmarks, measured facial proportions, Square and Oval shape estimate, and ranked eyewear and hairstyle recommendations"
                 width={960}
                 height={720}
                 loading="eager"
@@ -275,7 +275,7 @@ export function InteractiveHero() {
                   playsInline
                   autoPlay
                   preload="metadata"
-                  aria-label="Product demonstration video: front-facing studio portrait mapped with 478 real MediaPipe landmarks, measured facial ratios, Heart primary shape estimate with borderline 49/100 confidence, and matching eyewear and hairstyle recommendations"
+                  aria-label="Product demonstration video: front-facing male studio portrait mapped with 478 real MediaPipe landmarks, measured facial ratios, Square primary shape estimate with borderline 24/100 confidence, and matching eyewear and hairstyle recommendations"
                   onLoadedData={() => setHasFrame(true)}
                   onPlaying={(e) => {
                     setHasFrame(true);

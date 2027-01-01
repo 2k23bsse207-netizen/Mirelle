@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { DM_Serif_Display, Manrope } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { Footer } from '@/components/Footer';
-import { Header } from '@/components/Header';
 import { MotionProvider } from '@/components/MotionProvider';
+import { PublicChrome } from '@/components/PublicChrome';
 import { PortraitProvider } from '@/context/PortraitContext';
 import './globals.css';
 
@@ -57,9 +56,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body suppressHydrationWarning className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--text)] antialiased selection:bg-[var(--accent)]/25 selection:text-[var(--text)]">
         <MotionProvider>
           <PortraitProvider>
-            <Header />
-            <main className="flex-1">{children}</main>
-            <Footer />
+            <PublicChrome>{children}</PublicChrome>
           </PortraitProvider>
         </MotionProvider>
       </body>

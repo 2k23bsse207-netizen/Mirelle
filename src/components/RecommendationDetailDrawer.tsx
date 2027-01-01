@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { CatalogPhoto } from '@/components/CatalogPhoto';
 import { Disclosure } from '@/components/Disclosure';
-import { getCatalogMedia } from '@/data/catalogMedia';
+import { getCatalogMedia, type CatalogMediaEntry } from '@/data/catalogMedia';
 import {
   BeardStageVisual,
   EyewearStageVisual,
@@ -20,6 +20,7 @@ import {
 import {
   formatStyleCategoryLabel,
   type BeardRecommendation,
+  type EyewearAttributes,
   type EyewearRecommendation,
   type HairstyleRecommendation,
   type ScoredRecommendation,
@@ -34,12 +35,16 @@ interface RecommendationDetailDrawerProps {
   recommendation: AnyScoredRecommendation | null;
   hasRealAnalysis: boolean;
   onClose: () => void;
+  eyewearMediaOverride?: Record<string, CatalogMediaEntry>;
+  eyewearAttributesOverride?: Record<string, EyewearAttributes>;
 }
 
 export function RecommendationDetailDrawer({
   recommendation,
   hasRealAnalysis,
   onClose,
+  eyewearMediaOverride,
+  eyewearAttributesOverride,
 }: RecommendationDetailDrawerProps) {
   useEffect(() => {
     if (!recommendation) return;
@@ -111,7 +116,10 @@ export function RecommendationDetailDrawer({
         <div className="p-4 sm:p-6 space-y-6 flex-1">
           {/* Photographic visual stage */}
           {(() => {
-            const media = getCatalogMedia(recommendation.category, recommendation.item.id);
+            const media =
+              (recommendation.category === 'eyewear'
+                ? eyewearMediaOverride?.[recommendation.item.id]
+                : undefined) ?? getCatalogMedia(recommendation.category, recommendation.item.id);
             if (media) {
               return (
                 <CatalogPhoto
@@ -273,8 +281,17 @@ export function RecommendationDetailDrawer({
                 })()}
 
                 {recommendation.category === 'eyewear' && (() => {
-                  const attrs = EYEWEAR_ATTRIBUTES[recommendation.item.id];
+                  const attrs =
+                    eyewearAttributesOverride?.[recommendation.item.id] ??
+                    EYEWEAR_ATTRIBUTES[recommendation.item.id];
                   const frameItem = recommendation.item as EyewearRecommendation;
+                  if (!attrs) {
+                    return (
+                      <p className="text-[13px] text-[var(--text-secondary)]">
+                        Detailed fit measurements are not yet recorded for this frame. Verify physical fit in person.
+                      </p>
+                    );
+                  }
                   return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
                       <div className="rounded-xl bg-[var(--surface)] p-4 space-y-1">

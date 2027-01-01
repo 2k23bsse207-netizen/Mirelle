@@ -120,8 +120,8 @@ const AUDIENCE_OPTIONS: readonly { id: StyleCategory; label: string }[] = [
 ] as const;
 
 export function HomeRecommendationsShowcase() {
-  const [shapeId, setShapeId] = useState<FaceShapeId>('heart');
-  const [category, setCategory] = useState<StyleCategory>('all');
+  const [shapeId, setShapeId] = useState<FaceShapeId>('oval');
+  const [category, setCategory] = useState<StyleCategory>('men');
 
   const { analysis, cards } = useMemo(() => {
     const prototypeAnalysis = buildPrototypeAnalysis(shapeId);
@@ -314,7 +314,7 @@ export function HomeRecommendationsShowcase() {
               key={card.id}
               className="flex flex-col overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-card)]"
             >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-[var(--surface-strong)]">
+              <div className="aspect-square w-full overflow-hidden bg-[var(--surface-strong)]">
                 {media && (
                   <CatalogPhoto
                     media={media}

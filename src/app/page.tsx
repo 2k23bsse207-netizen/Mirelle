@@ -13,18 +13,18 @@ const PROCESS_STEPS = [
     title: 'Upload Your Photo',
     description:
       'Choose a clear front-facing portrait or capture one directly with your camera.',
-    src: '/editorial/privacy_user_control_1798118870421.jpg',
-    alt: 'Woman reviewing her front-facing portrait in a sunlit studio before analysis',
-    objectPosition: '50% 45%',
+    src: '/images/campaign_mens_grooming_1797878915243.jpg',
+    alt: 'Man in a dark knit sweater framed in a sunlit minimalist studio before analysis',
+    objectPosition: '50% 25%',
   },
   {
     index: '02',
     title: 'Understand Your Face',
     description:
       'Mirelle measures your facial proportions locally to estimate your shape and balance.',
-    src: '/editorial/privacy_ondevice_analysis_1798118869963.jpg',
-    alt: 'Front-facing natural portrait with delicate facial contour mapping lines',
-    objectPosition: '50% 34%',
+    src: '/images/male_step_analysis.jpg',
+    alt: 'Front-facing male studio portrait ready for local facial proportion mapping',
+    objectPosition: '50% 26%',
   },
   {
     index: '03',

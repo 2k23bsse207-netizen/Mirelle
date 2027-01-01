@@ -85,7 +85,12 @@ export function GlassesBrowser({
     styleCategory,
     setStyleCategory,
     stylingPlan,
+    publicEyewearMedia,
+    publicEyewearAttributes,
+    approvedModels3dByProductId,
   } = usePortrait();
+  const resolveFrameMedia = (id: string) => publicEyewearMedia[id] ?? EYEWEAR_MEDIA[id];
+  const resolveFrameAttrs = (id: string) => publicEyewearAttributes[id] ?? EYEWEAR_ATTRIBUTES[id];
   const analysisShape = uploadedPhoto?.analysis?.primaryShape ?? null;
   const hasRealAnalysis = Boolean(analysisShape);
 
@@ -145,8 +150,10 @@ export function GlassesBrowser({
   const previewFrame =
     filteredFrames.find((f) => f.item.id === previewFrameId) ??
     filteredFrames[0] ??
-    stylingPlan.eyewear[0];
-  const previewFrameAttrs = EYEWEAR_ATTRIBUTES[previewFrame.item.id];
+    stylingPlan.eyewear[0] ??
+    null;
+  const previewFrameAttrs = previewFrame ? resolveFrameAttrs(previewFrame.item.id) : undefined;
+  const previewFrameMedia = previewFrame ? resolveFrameMedia(previewFrame.item.id) : undefined;
 
   const previewBeard =
     filteredBeards.find((b) => b.item.id === previewBeardId) ??
@@ -194,8 +201,8 @@ export function GlassesBrowser({
               <CaliperRule color="var(--accent)" className="w-40 h-3" />
               <p className="text-[14.5px] leading-relaxed text-[var(--text-secondary)]">
                 {hasRealAnalysis && analysisShape
-                  ? `12 frame silhouettes and 5 optional grooming styles ordered using your ${FACE_SHAPE_MAP[analysisShape].name} proportions.`
-                  : 'Compare 12 photographed optical frames with proportion rationale and reference dimensions, plus 5 optional beard silhouettes.'}
+                  ? `${stylingPlan.eyewear.length} frame silhouettes and ${stylingPlan.beards.length} optional grooming styles ordered using your ${FACE_SHAPE_MAP[analysisShape].name} proportions.`
+                  : `Compare ${stylingPlan.eyewear.length} optical frames with proportion rationale and reference dimensions, plus ${stylingPlan.beards.length} optional beard silhouettes.`}
               </p>
             </div>
           </div>
@@ -301,7 +308,11 @@ export function GlassesBrowser({
               id="eyewear-more-filters"
               title="Frame shape filter"
               subtitle="Jump straight to Round, Square, Rectangle, Cat-eye, Aviator, and more"
-              meta={frameShapeFilter !== 'all' ? cap(frameShapeFilter) : 'All 12 shapes'}
+              meta={
+                frameShapeFilter !== 'all'
+                  ? cap(frameShapeFilter)
+                  : `All ${stylingPlan.eyewear.length} frames`
+              }
               variant="subtle"
               className="rounded-2xl overflow-hidden"
               contentClassName="p-4 sm:p-5"
@@ -479,10 +490,10 @@ export function GlassesBrowser({
           filteredFrames.length > 0 ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-                {EYEWEAR_MEDIA[previewFrame.item.id] ? (
+                {previewFrame && previewFrameMedia ? (
                   <div className="relative rounded-[22px] overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-[var(--plate-shadow)]">
                     <CatalogPhoto
-                      media={EYEWEAR_MEDIA[previewFrame.item.id]}
+                      media={previewFrameMedia}
                       priority
                       className="w-full aspect-[4/3]"
                     />
@@ -494,6 +505,7 @@ export function GlassesBrowser({
                       <div className="min-w-0">
                         <p className="text-[10.5px] uppercase tracking-[0.16em] text-[var(--photo-overlay-accent)]">
                           {cap(previewFrame.item.shape)} silhouette
+                          {approvedModels3dByProductId[previewFrame.item.id] ? ' · 3D ready' : ''}
                         </p>
                         <p className="font-serif text-[21px] leading-tight truncate">
                           {previewFrame.item.name}
@@ -504,12 +516,12 @@ export function GlassesBrowser({
                       </span>
                     </div>
                   </div>
-                ) : (
+                ) : previewFrame ? (
                   <EyewearStageVisual
                     shape={previewFrame.item.shape}
                     label={previewFrame.item.name}
                   />
-                )}
+                ) : null}
 
                 <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] p-6 space-y-2.5">
                   <p className="text-[12px] font-medium text-[var(--accent-deep)]">
@@ -523,7 +535,7 @@ export function GlassesBrowser({
                   </p>
                 </div>
 
-                {previewFrameAttrs?.fit && (
+                {previewFrame && previewFrameAttrs?.fit && (
                   <div className="rounded-2xl bg-[var(--surface)] p-6 space-y-4">
                     <div className="space-y-1">
                       <p className="text-[12px] font-medium text-[var(--accent-deep)]">
@@ -577,8 +589,10 @@ export function GlassesBrowser({
                 {(() => {
                   const renderFrameCard = (entry: (typeof filteredFrames)[number]) => {
                     const { item: frame } = entry;
-                    const attrs = EYEWEAR_ATTRIBUTES[frame.id];
-                    const selected = previewFrame.item.id === frame.id;
+                    const attrs = resolveFrameAttrs(frame.id);
+                    const media = resolveFrameMedia(frame.id);
+                    const hasApproved3d = Boolean(approvedModels3dByProductId[frame.id]);
+                    const selected = previewFrame?.item.id === frame.id;
                     const directionsText = formatStyleCategoryLabel(frame.styleCategories);
 
                     return (
@@ -593,9 +607,9 @@ export function GlassesBrowser({
                         }`}
                       >
                         <div className="space-y-4">
-                          {EYEWEAR_MEDIA[frame.id] ? (
+                          {media ? (
                             <CatalogPhoto
-                              media={EYEWEAR_MEDIA[frame.id]}
+                              media={media}
                               className={`w-full aspect-[4/3] rounded-2xl border ${
                                 selected ? 'border-[var(--accent)]/50' : 'border-[var(--border)]/70'
                               }`}
@@ -637,6 +651,7 @@ export function GlassesBrowser({
                             </h2>
                             <p className="text-[12px] text-[var(--text-muted)]">
                               {attrs?.fit.visualWeight ?? 'Medium'} weight · {directionsText}
+                              {hasApproved3d ? ' · 3D ready' : ''}
                             </p>
                             <p className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
                               {entry.whyItSuits}
@@ -709,7 +724,7 @@ export function GlassesBrowser({
                 No frames match that exact combination.
               </p>
               <p className="text-[14px] text-[var(--text-secondary)]">
-                Reset filters to explore all 12 optical frame silhouettes.
+                Reset filters to explore all {stylingPlan.eyewear.length} optical frame silhouettes.
               </p>
               <button
                 type="button"
@@ -938,6 +953,8 @@ export function GlassesBrowser({
         recommendation={selectedRec}
         hasRealAnalysis={hasRealAnalysis}
         onClose={() => setSelectedRec(null)}
+        eyewearMediaOverride={publicEyewearMedia}
+        eyewearAttributesOverride={publicEyewearAttributes}
       />
     </div>
   );

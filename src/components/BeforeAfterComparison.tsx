@@ -10,6 +10,8 @@ interface BeforeAfterComparisonProps {
   afterLabel?: string;
   altBefore?: string;
   altAfter?: string;
+  aspectClassName?: string;
+  sideBySideAspectClassName?: string;
 }
 
 type ViewMode = 'slider' | 'side-by-side';
@@ -21,6 +23,8 @@ export function BeforeAfterComparison({
   afterLabel = 'Preview',
   altBefore = 'Original portrait before virtual try-on',
   altAfter = 'Generated virtual try-on preview portrait',
+  aspectClassName = 'aspect-[4/5] sm:aspect-[4/4.6]',
+  sideBySideAspectClassName = 'aspect-[4/5]',
 }: BeforeAfterComparisonProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('slider');
   const [splitPct, setSplitPct] = useState(50);
@@ -140,7 +144,7 @@ export function BeforeAfterComparison({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="relative w-full aspect-[4/5] sm:aspect-[4/4.6] rounded-[28px] overflow-hidden bg-[var(--surface)] select-none touch-none cursor-ew-resize shadow-[var(--plate-shadow)]"
+          className={`relative w-full ${aspectClassName} rounded-[24px] overflow-hidden bg-[var(--surface)] select-none touch-none cursor-ew-resize shadow-[var(--plate-shadow)]`}
         >
           {/* After (full base layer) */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -194,14 +198,14 @@ export function BeforeAfterComparison({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <figure className="relative rounded-[24px] overflow-hidden bg-[var(--surface)] aspect-[4/5]">
+          <figure className={`relative rounded-[24px] overflow-hidden bg-[var(--surface)] ${sideBySideAspectClassName}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={beforeUrl} alt={altBefore} className="w-full h-full object-cover" />
             <figcaption className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[var(--photo-scrim)] backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--photo-overlay-ink)]">
               {beforeLabel}
             </figcaption>
           </figure>
-          <figure className="relative rounded-[24px] overflow-hidden bg-[var(--surface)] aspect-[4/5]">
+          <figure className={`relative rounded-[24px] overflow-hidden bg-[var(--surface)] ${sideBySideAspectClassName}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={afterUrl} alt={altAfter} className="w-full h-full object-cover" />
             <figcaption className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[var(--background)]/90 backdrop-blur-sm text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text)]">

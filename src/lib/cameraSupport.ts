@@ -280,3 +280,62 @@ export function classifyCameraAccessError(
     canRetry: true,
   };
 }
+
+/**
+ * Builds ordered getUserMedia constraint candidates tuned to the display
+ * container's orientation so portrait viewports (e.g. mobile 4:5 try-on frame)
+ * request portrait-friendly streams rather than cropping ~55% of a 16:9 feed.
+ * Always ends with a minimal facingMode-only fallback for hardware compatibility.
+ */
+export function getCameraConstraintsForContainer(
+  facingMode: 'user' | 'environment',
+  viewWidth: number,
+  viewHeight: number
+): MediaStreamConstraints[] {
+  const safeW = viewWidth > 0 ? viewWidth : 4;
+  const safeH = viewHeight > 0 ? viewHeight : 5;
+  const aspect = safeW / safeH;
+
+  if (aspect < 0.92) {
+    const clampedAspect = Math.max(0.45, Math.min(0.95, Number(aspect.toFixed(3))));
+    return [
+      {
+        audio: false,
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: 720, max: 1280 },
+          height: { ideal: 960, max: 1440 },
+          aspectRatio: { ideal: clampedAspect },
+        },
+      },
+      {
+        audio: false,
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: 960, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+        },
+      },
+      {
+        audio: false,
+        video: { facingMode: { ideal: facingMode } },
+      },
+    ];
+  }
+
+  return [
+    {
+      audio: false,
+      video: {
+        facingMode: { ideal: facingMode },
+        width: { ideal: 1280, max: 1920 },
+        height: { ideal: 720, max: 1080 },
+      },
+    },
+    {
+      audio: false,
+      video: { facingMode: { ideal: facingMode } },
+    },
+  ];
+}
+

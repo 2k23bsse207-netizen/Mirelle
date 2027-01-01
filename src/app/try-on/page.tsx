@@ -24,8 +24,12 @@ export default async function TryOnPage({ searchParams }: TryOnPageProps) {
       : 'hairstyle';
 
   const rawStyle = params.style?.trim();
+  const isSafeSlug = rawStyle ? /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawStyle) : false;
   const initialStyleId =
-    rawStyle && findTryOnPreset(initialCategory, rawStyle) ? rawStyle : undefined;
+    rawStyle &&
+    (findTryOnPreset(initialCategory, rawStyle) || (initialCategory === 'eyewear' && isSafeSlug))
+      ? rawStyle
+      : undefined;
 
   return (
     <TryOnStudio

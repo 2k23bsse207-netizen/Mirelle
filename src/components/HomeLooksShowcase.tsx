@@ -17,22 +17,22 @@ const LOOK_TABS: readonly { id: LookCategory; label: string }[] = [
 
 const HAIR_EXAMPLES = [
   {
-    id: 'french-chin-bob',
-    title: 'French Chin Bob',
-    note: 'Jaw-skimming length with soft fringe for compact and balanced shapes.',
-    media: HAIRSTYLE_MEDIA['french-chin-bob'],
-  },
-  {
-    id: 'collarbone-layered-lob',
-    title: 'Collarbone Layered Lob',
-    note: 'Mid-length internal layers that ease angular jawlines cleanly.',
-    media: HAIRSTYLE_MEDIA['collarbone-layered-lob'],
-  },
-  {
     id: 'textured-side-crop',
     title: 'Textured Side Crop',
     note: 'Short tapered sides with subtle front lift for clean vertical structure.',
     media: HAIRSTYLE_MEDIA['textured-side-crop'],
+  },
+  {
+    id: 'french-textured-crop',
+    title: 'French Textured Crop',
+    note: 'Tapered temples paired with a choppy blunt fringe to balance forehead height.',
+    media: HAIRSTYLE_MEDIA['french-textured-crop'],
+  },
+  {
+    id: 'modern-quiff-part',
+    title: 'Modern Quiff Part',
+    note: 'Soft upward crown volume that adds poise and length to structured jawlines.',
+    media: HAIRSTYLE_MEDIA['modern-quiff-part'],
   },
 ] as const;
 
@@ -104,12 +104,14 @@ export function HomeLooksShowcase() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-6">
             <BeforeAfterComparison
-              beforeUrl="/images/detector_framing_example_1797877640807.jpg"
-              afterUrl="/editorial/privacy_tryon_after_eyewear_1798109398304.jpg"
+              beforeUrl="/images/male_hero_frontal.jpg"
+              afterUrl="/images/male_hero_with_glasses.jpg"
               beforeLabel="Before"
               afterLabel="With Glasses"
-              altBefore="Front-facing studio portrait without glasses"
-              altAfter="Same studio portrait previewing slim tortoiseshell optical frames"
+              altBefore="Front-facing male studio portrait without glasses"
+              altAfter="Exact same male studio portrait wearing slim tortoiseshell optical frames"
+              aspectClassName="aspect-[4/3]"
+              sideBySideAspectClassName="aspect-[4/3]"
             />
           </div>
 
@@ -151,7 +153,7 @@ export function HomeLooksShowcase() {
                 key={item.id}
                 className="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-card)]"
               >
-                <div className="aspect-[4/3] overflow-hidden bg-[var(--surface-strong)]">
+                <div className="aspect-[4/5] overflow-hidden bg-[var(--surface-strong)]">
                   <CatalogPhoto media={item.media} className="h-full w-full" />
                 </div>
                 <div className="p-5 space-y-1.5">

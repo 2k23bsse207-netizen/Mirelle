@@ -4,8 +4,10 @@ import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowRight,
+  Camera,
   CheckCircle2,
   Download,
+  Image as ImageIcon,
   Info,
   Loader2,
   Lock,
@@ -24,10 +26,12 @@ import { FrameSilhouette } from '@/components/FaceShapeDiagram';
 import { CaliperRule, ContourProfileMark, ViewportBrackets } from '@/components/FacialGeometryArtwork';
 import { ImageValidationAlert } from '@/components/ImageValidationAlert';
 import { BeardMiniVisual, HairstyleSilhouetteVisual } from '@/components/InteractiveVisuals';
+import { LiveEyewearTryOn } from '@/components/LiveEyewearTryOn';
 import { SectionBackdrop } from '@/components/SectionBackdrop';
 import { StyleCategoryFilter } from '@/components/StyleCategoryFilter';
 import { usePortrait } from '@/context/PortraitContext';
 import { BEARD_MEDIA, EYEWEAR_MEDIA, HAIRSTYLE_MEDIA } from '@/data/catalogMedia';
+import { validatePublicApprovedModel } from '@/lib/three/eyewearModelUtils';
 import { FACE_SHAPE_MAP } from '@/data/faceShapes';
 import {
   createInvalidDimensionsError,
@@ -191,24 +195,51 @@ export function TryOnStudio({
   initialCategory = 'hairstyle',
   initialStyleId,
 }: TryOnStudioProps) {
-  const { uploadedPhoto, setUploadedPhoto, stylingPlan, styleCategory, setStyleCategory } = usePortrait();
+  const {
+    uploadedPhoto,
+    setUploadedPhoto,
+    stylingPlan,
+    styleCategory,
+    setStyleCategory,
+    publicEyewearItems,
+    publicEyewearMedia,
+    approvedModels3dByProductId,
+    publicCatalogLoaded,
+  } = usePortrait();
   const analysisShape = uploadedPhoto?.analysis?.primaryShape ?? null;
   const hasRealAnalysis = Boolean(analysisShape);
 
   const [category, setCategory] = useState<TryOnCategory>(initialCategory);
+  const [eyewearMode, setEyewearMode] = useState<'live-3d' | '2d'>('2d');
+  const [liveEyewearCleared, setLiveEyewearCleared] = useState(false);
 
   const resolveDefaultStyleId = useCallback(
     (cat: TryOnCategory, requested?: string) => {
-      if (requested && findTryOnPreset(cat, requested)) return requested;
+      if (requested) {
+        if (cat === 'eyewear' && publicEyewearItems.length > 0) {
+          const dynamicMatch = publicEyewearItems.find(
+            (entry) => entry.product.id === requested || entry.slug === requested
+          );
+          if (dynamicMatch) return dynamicMatch.product.id;
+        }
+        if (findTryOnPreset(cat, requested)) return requested;
+        if (cat === 'eyewear' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requested)) {
+          return requested;
+        }
+      }
       if (cat === 'hairstyle') {
         return stylingPlan.hairstyles[0]?.item.id ?? TRYON_PRESETS_BY_CATEGORY.hairstyle[0].id;
       }
       if (cat === 'eyewear') {
-        return stylingPlan.eyewear[0]?.item.id ?? TRYON_PRESETS_BY_CATEGORY.eyewear[0].id;
+        return (
+          stylingPlan.eyewear[0]?.item.id ??
+          publicEyewearItems[0]?.product.id ??
+          TRYON_PRESETS_BY_CATEGORY.eyewear[0].id
+        );
       }
       return stylingPlan.beards[0]?.item.id ?? TRYON_PRESETS_BY_CATEGORY.beard[0].id;
     },
-    [stylingPlan.hairstyles, stylingPlan.eyewear, stylingPlan.beards]
+    [publicEyewearItems, stylingPlan.hairstyles, stylingPlan.eyewear, stylingPlan.beards]
   );
 
   const [selectedStyleId, setSelectedStyleId] = useState<string>(() =>
@@ -219,6 +250,7 @@ export function TryOnStudio({
   useEffect(() => {
     setCategory(initialCategory);
     setSelectedStyleId(resolveDefaultStyleId(initialCategory, initialStyleId));
+    setLiveEyewearCleared(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCategory, initialStyleId]);
 
@@ -300,9 +332,35 @@ export function TryOnStudio({
     };
   }, []);
 
+  const eyewearPresets = useMemo<TryOnPreset[]>(() => {
+    if (publicEyewearItems.length === 0) {
+      return TRYON_PRESETS_BY_CATEGORY.eyewear;
+    }
+    const staticById = new Map(
+      TRYON_PRESETS_BY_CATEGORY.eyewear.map((preset) => [preset.id, preset])
+    );
+    return publicEyewearItems.map((entry) => {
+      const staticPreset = staticById.get(entry.product.id);
+      return {
+        id: entry.product.id,
+        category: 'eyewear',
+        name: entry.product.name,
+        shortLabel: staticPreset?.shortLabel ?? entry.product.name,
+        description:
+          entry.product.summary ?? entry.description ?? staticPreset?.description ?? '',
+        styleCategories: entry.product.styleCategories,
+        linkedToCatalog: true,
+        metaLabel: entry.product.shape.replace(/-/g, ' '),
+        promptDirective: staticPreset?.promptDirective ?? '',
+        categoryGuardrail: staticPreset?.categoryGuardrail ?? '',
+      };
+    });
+  }, [publicEyewearItems]);
+
   // Rank presets directly using Phase 2 recommendation engine output
   const rankedPresets = useMemo(() => {
-    const base = TRYON_PRESETS_BY_CATEGORY[category];
+    const base =
+      category === 'eyewear' ? eyewearPresets : TRYON_PRESETS_BY_CATEGORY[category];
     const scoreMap = new Map<
       string,
       { score: number; matchTier: string; rank: number; whyItSuits: string }
@@ -350,18 +408,71 @@ export function TryOnStudio({
         if (!b.rec) return -1;
         return a.rec.rank - b.rec.rank;
       });
-  }, [category, styleCategory, stylingPlan.hairstyles, stylingPlan.eyewear, stylingPlan.beards]);
+  }, [
+    category,
+    eyewearPresets,
+    styleCategory,
+    stylingPlan.hairstyles,
+    stylingPlan.eyewear,
+    stylingPlan.beards,
+  ]);
 
   const activePreset: TryOnPreset = useMemo(() => {
     const inFiltered = rankedPresets.find((entry) => entry.preset.id === selectedStyleId)?.preset;
-    return inFiltered ?? rankedPresets[0]?.preset ?? findTryOnPreset(category, selectedStyleId) ?? TRYON_PRESETS_BY_CATEGORY[category][0];
-  }, [rankedPresets, selectedStyleId, category]);
+    return (
+      inFiltered ??
+      rankedPresets[0]?.preset ??
+      (category === 'eyewear'
+        ? eyewearPresets.find((preset) => preset.id === selectedStyleId)
+        : undefined) ??
+      findTryOnPreset(category, selectedStyleId) ??
+      eyewearPresets[0] ??
+      TRYON_PRESETS_BY_CATEGORY[category][0]
+    );
+  }, [rankedPresets, selectedStyleId, category, eyewearPresets]);
 
   useEffect(() => {
     if (rankedPresets.length > 0 && !rankedPresets.some((entry) => entry.preset.id === selectedStyleId)) {
-      setSelectedStyleId(rankedPresets[0].preset.id);
+      const slugMatch =
+        category === 'eyewear'
+          ? publicEyewearItems.find((entry) => entry.slug === selectedStyleId)?.product.id
+          : undefined;
+      if (slugMatch && rankedPresets.some((entry) => entry.preset.id === slugMatch)) {
+        setSelectedStyleId(slugMatch);
+      } else {
+        setSelectedStyleId(rankedPresets[0].preset.id);
+      }
     }
-  }, [rankedPresets, selectedStyleId]);
+  }, [rankedPresets, selectedStyleId, category, publicEyewearItems]);
+
+  const activeApprovedModel =
+    category === 'eyewear'
+      ? (approvedModels3dByProductId[activePreset.id] ?? null)
+      : null;
+
+  const hasValidApprovedModel = useMemo(
+    () => Boolean(validatePublicApprovedModel(activeApprovedModel)),
+    [activeApprovedModel]
+  );
+
+  const has2DPreset =
+    category !== 'eyewear' || Boolean(findTryOnPreset('eyewear', activePreset.id));
+
+  // Default eyewear mode when switching products or after the public catalogue loads:
+  // Approved GLB -> Live 3D Try-On; no approved GLB -> 2D Portrait Preview.
+  // Manual switches stay active until the user selects a different product.
+  const lastModeSyncKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (category !== 'eyewear') {
+      lastModeSyncKeyRef.current = null;
+      return;
+    }
+    const syncKey = `${activePreset.id}:${publicCatalogLoaded ? 'loaded' : 'pending'}`;
+    if (lastModeSyncKeyRef.current === syncKey) return;
+    lastModeSyncKeyRef.current = syncKey;
+    setEyewearMode(hasValidApprovedModel ? 'live-3d' : '2d');
+    setLiveEyewearCleared(false);
+  }, [category, activePreset.id, publicCatalogLoaded, hasValidApprovedModel]);
 
   const activePreview =
     previews.find((p) => p.id === activePreviewId) ?? previews[0] ?? null;
@@ -370,14 +481,17 @@ export function TryOnStudio({
     return rankedPresets.find((entry) => entry.preset.id === activePreset.id)?.rec ?? null;
   }, [rankedPresets, activePreset.id]);
 
+  const isLive3DMode = category === 'eyewear' && eyewearMode === 'live-3d';
+
   const handleCategoryChange = (next: TryOnCategory) => {
     setCategory(next);
     setGenError(null);
+    setLiveEyewearCleared(false);
     const nextDefault =
       next === 'hairstyle'
         ? stylingPlan.hairstyles[0]?.item.id
         : next === 'eyewear'
-          ? stylingPlan.eyewear[0]?.item.id
+          ? stylingPlan.eyewear[0]?.item.id ?? publicEyewearItems[0]?.product.id
           : stylingPlan.beards[0]?.item.id;
     setSelectedStyleId(nextDefault ?? TRYON_PRESETS_BY_CATEGORY[next][0].id);
   };
@@ -584,6 +698,7 @@ export function TryOnStudio({
   };
 
   const canGenerate =
+    has2DPreset &&
     Boolean(uploadedPhoto) &&
     consentChecked &&
     !generating &&
@@ -624,40 +739,90 @@ export function TryOnStudio({
       </section>
 
       <section className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-10 py-10 lg:py-14 space-y-8">
-        {/* Clear 5-step visual workflow strip */}
-        <ol
-          aria-label="Try-on steps"
-          className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[12px]"
-        >
-          {[
-            { num: '1', label: 'Category', done: true },
-            { num: '2', label: 'Style', done: Boolean(activePreset) },
-            { num: '3', label: 'Generate', done: Boolean(activePreview) || generating },
-            { num: '4', label: 'Compare', done: Boolean(activePreview) },
-            { num: '5', label: 'Save / retry', done: previews.length > 0 },
-          ].map((step) => (
-            <li
-              key={step.num}
-              className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2 ${
-                step.done
-                  ? 'border-[var(--accent)]/50 bg-[var(--surface)] text-[var(--text)]'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
-              }`}
+        {/* Eyewear Mode Switcher: Live 3D Try-On vs 2D Portrait Preview */}
+        {category === 'eyewear' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 sm:px-5 py-3.5">
+            <div
+              role="tablist"
+              aria-label="Eyewear preview mode"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--background)] p-1 self-start"
             >
-              <span
-                className={`w-5 h-5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center shrink-0 tabular-nums ${
-                  step.done ? 'bg-[var(--accent)] text-[var(--cta-fg)]' : 'bg-[var(--surface-strong)] text-[var(--text-muted)]'
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isLive3DMode}
+                onClick={() => setEyewearMode('live-3d')}
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isLive3DMode
+                    ? 'bg-[var(--text)] text-[var(--background)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                 }`}
               >
-                {step.num}
-              </span>
-              <span className="font-medium truncate">{step.label}</span>
-            </li>
-          ))}
-        </ol>
+                <Camera className="w-3.5 h-3.5" />
+                Live 3D Try-On
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isLive3DMode}
+                onClick={() => setEyewearMode('2d')}
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  !isLive3DMode
+                    ? 'bg-[var(--text)] text-[var(--background)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                }`}
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                2D Portrait Preview
+              </button>
+            </div>
 
-        {/* Honest provider readiness notice when unconfigured */}
-        {!statusLoading && providerStatus && !providerStatus.configured && (
+            <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
+              {isLive3DMode
+                ? 'On-device camera tracking with approved 3D eyewear models — video stays on your device.'
+                : hasValidApprovedModel
+                  ? 'Viewing static portrait edit mode. Switch to Live 3D Try-On to wear this frame on your camera.'
+                  : '3D try-on is not available for this frame yet — showing 2D Portrait Preview.'}
+            </p>
+          </div>
+        )}
+
+        {/* Clear 5-step visual workflow strip (2D Portrait Preview mode) */}
+        {!isLive3DMode && (
+          <ol
+            aria-label="Try-on steps"
+            className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[12px]"
+          >
+            {[
+              { num: '1', label: 'Category', done: true },
+              { num: '2', label: 'Style', done: Boolean(activePreset) },
+              { num: '3', label: 'Generate', done: Boolean(activePreview) || generating },
+              { num: '4', label: 'Compare', done: Boolean(activePreview) },
+              { num: '5', label: 'Save / retry', done: previews.length > 0 },
+            ].map((step) => (
+              <li
+                key={step.num}
+                className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2 ${
+                  step.done
+                    ? 'border-[var(--accent)]/50 bg-[var(--surface)] text-[var(--text)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
+                }`}
+              >
+                <span
+                  className={`w-5 h-5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center shrink-0 tabular-nums ${
+                    step.done ? 'bg-[var(--accent)] text-[var(--cta-fg)]' : 'bg-[var(--surface-strong)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {step.num}
+                </span>
+                <span className="font-medium truncate">{step.label}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {/* Honest provider readiness notice when unconfigured (2D mode only) */}
+        {!isLive3DMode && !statusLoading && providerStatus && !providerStatus.configured && (
           <div
             role="status"
             className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--surface)] text-[var(--text)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -681,8 +846,18 @@ export function TryOnStudio({
 
         {/* Main 12-column Studio layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* LEFT: Portrait canvas / Before-After comparison */}
+          {/* LEFT: Live 3D camera overlay OR 2D portrait canvas / Before-After comparison */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
+            {isLive3DMode ? (
+              <LiveEyewearTryOn
+                productId={liveEyewearCleared ? null : activePreset.id}
+                productName={liveEyewearCleared ? null : activePreset.name}
+                approvedModel={liveEyewearCleared ? null : activeApprovedModel}
+                onClearProduct={() => setLiveEyewearCleared(true)}
+                onFallbackTo2D={() => setEyewearMode('2d')}
+              />
+            ) : (
+            <>
             {uploadedPhoto && activePreview ? (
               <BeforeAfterComparison
                 beforeUrl={uploadedPhoto.previewUrl}
@@ -899,6 +1074,8 @@ export function TryOnStudio({
                 </div>
               </div>
             )}
+            </>
+            )}
           </div>
 
           {/* RIGHT: Controls, style catalogue connected to Phase 2, modifiers & consent */}
@@ -993,12 +1170,20 @@ export function TryOnStudio({
                 {rankedPresets.map(({ preset, rec }) => {
                   const selected = activePreset.id === preset.id;
                   const isTopPick = Boolean(rec && rec.rank <= 2 && hasRealAnalysis);
+                  const eyewearMedia =
+                    category === 'eyewear'
+                      ? (publicEyewearMedia[preset.id] ?? EYEWEAR_MEDIA[preset.id])
+                      : undefined;
+                  const is3DReady =
+                    category === 'eyewear' &&
+                    Boolean(validatePublicApprovedModel(approvedModels3dByProductId[preset.id]));
                   return (
                     <button
                       key={preset.id}
                       type="button"
                       onClick={() => {
                         setSelectedStyleId(preset.id);
+                        setLiveEyewearCleared(false);
                         setGenError(null);
                       }}
                       aria-pressed={selected}
@@ -1021,9 +1206,9 @@ export function TryOnStudio({
                           </div>
                         ))}
                       {category === 'eyewear' &&
-                        (EYEWEAR_MEDIA[preset.id] ? (
+                        (eyewearMedia ? (
                           <CatalogPhoto
-                            media={EYEWEAR_MEDIA[preset.id]}
+                            media={eyewearMedia}
                             className="w-[74px] h-[56px] shrink-0 rounded-xl"
                           />
                         ) : (
@@ -1058,6 +1243,17 @@ export function TryOnStudio({
                           <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-deep)]">
                             {preset.metaLabel}
                           </span>
+                          {category === 'eyewear' && (
+                            <span
+                              className={`text-[10.5px] font-medium ${
+                                is3DReady
+                                  ? 'text-[var(--accent-deep)]'
+                                  : 'text-[var(--text-muted)]'
+                              }`}
+                            >
+                              · {is3DReady ? '3D ready' : '2D only'}
+                            </span>
+                          )}
                           {hasRealAnalysis && rec && (
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums ${
@@ -1086,6 +1282,31 @@ export function TryOnStudio({
               )}
             </div>
 
+            {category === 'eyewear' && !hasValidApprovedModel && (
+              <div
+                role="status"
+                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-[13px] text-[var(--text-secondary)] flex items-start gap-2.5"
+              >
+                <Info className="w-4 h-4 text-[var(--accent-deep)] shrink-0 mt-0.5" />
+                <p>
+                  <strong className="text-[var(--text)]">3D try-on is not available for {activePreset.name} yet.</strong>{' '}
+                  No approved GLB model has been published for this frame, so it opens in 2D Portrait Preview by default.
+                </p>
+              </div>
+            )}
+
+            {isLive3DMode ? (
+              <div className="rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-2.5 text-[13px] text-[var(--text-secondary)]">
+                <p className="text-[11.5px] font-semibold uppercase tracking-[0.15em] text-[var(--accent-deep)] flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Private On-Device 3D Tracking
+                </p>
+                <p className="leading-relaxed">
+                  Live face tracking and 3D eyewear rendering run entirely inside your browser. Camera video is never uploaded or stored, and you can switch frames seamlessly without restarting your camera.
+                </p>
+              </div>
+            ) : (
+            <>
             {/* Collapsible category-specific modifiers */}
             <Disclosure
               id="tryon-modifiers"
@@ -1342,6 +1563,16 @@ export function TryOnStudio({
                 </div>
               )}
 
+              {!has2DPreset && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-[12.5px] text-[var(--text-secondary)]"
+                >
+                  2D generative portrait editing is not configured for this custom catalogue frame yet.
+                  {hasValidApprovedModel ? ' Switch to Live 3D Try-On above to preview this frame.' : ''}
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -1396,6 +1627,8 @@ export function TryOnStudio({
                   {activePreview.notice}
                 </p>
               </div>
+            )}
+            </>
             )}
 
             {/* Honest limitations in a clean Disclosure */}
